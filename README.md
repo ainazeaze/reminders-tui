@@ -25,7 +25,10 @@ ln -s "$PWD/reminders" "$HOME/.local/bin/reminders"
 Allow full Reminders access when macOS prompts you. If denied, enable access
 in System Settings → Privacy & Security → Reminders, then restart the app.
 Use at least 48 columns and 12 rows.
-The list sidebar appears at 80 columns and 14 rows.
+At 80 columns and 14 rows the lists and reminders appear side by side.
+In smaller windows, use ← and → to switch between them. At 19 rows or
+more, the selected reminder has a details preview below the task list.
+List colors use the closest available terminal palette colors.
 
 | Keys | Action |
 | --- | --- |
@@ -35,7 +38,8 @@ The list sidebar appears at 80 columns and 14 rows.
 | Tab or Shift-Tab | Cycle views and lists |
 | a / e | Add or edit a title and due date |
 | Space | Complete or reopen |
-| c | Show or hide completed items |
+| i | Expand read-only details and notes. Scroll with ↑ ↓ and close with Esc or i |
+| c | Show or hide completed items outside Completed and Overdue |
 | / or Esc | Search titles in the current view / clear search |
 | d | Delete after typing yes and pressing Enter |
 | r / ? / q | Refresh / help / quit |
@@ -49,9 +53,19 @@ Leave the date empty for a new unscheduled item, or enter `today`,
 To remove a due date, clear the date field with Ctrl-U and press Enter.
 Midnight times display as 00:00. All-day reminders display only the date.
 
-Adding in a list saves there. All reminders, Today and Scheduled use your
-default list. Today includes overdue items. Scheduled shows every dated
-reminder. Both date views pre-fill today's date. EventKit does not expose
+Adding in a list saves there. Smart views use your default list. Today
+and Scheduled pre-fill today's date. A new task may be outside the current
+filter.
+
+- **Today** includes overdue reminders. The progress bar counts completed
+  tasks out of all tasks due today, independent of filters or search.
+- **Scheduled** shows reminders with a due date.
+- **Overdue** shows unfinished reminders past their due time. All-day
+  reminders become overdue the following day.
+- **Completed** shows finished reminders. Press Space to reopen one.
+
+The task list uses relative dates. Details show the exact date and time.
+EventKit does not expose
 Apple's flags, so this app leaves them untouched.
 
 ## Sync
@@ -64,7 +78,8 @@ and iCloud sync. There is no separate database. Press `r` to refresh manually.
 
 - `reminders` launches the checkout from any directory.
 - `src/reminders_tui/__main__.py` handles arguments and terminal setup.
-- `src/reminders_tui/ui.py` draws the interface and handles keyboard input.
+- `src/reminders_tui/ui.py` handles navigation, edits and synchronization.
+- `src/reminders_tui/layout.py` draws the panes, progress bar and shortcuts.
 - `src/reminders_tui/model.py` handles dates, filters, sorting and demo data.
 - `src/reminders_tui/macos.py` uses EventKit to read and update Reminders.
 - `pyproject.toml` defines the package and command for Python installers.
