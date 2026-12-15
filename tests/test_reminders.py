@@ -34,6 +34,7 @@ class ReminderTests(unittest.TestCase):
         ui = App.__new__(App)
         ui.data = sample()
         ui.demo = True
+        ui.view, ui.query, ui.completed, ui.index = "all", "", False, 0
         ui.save("add", None, title="Café", list="Personal", due="")
         row = ui.data["items"][-1]
         ui.save("edit", row, done=True)

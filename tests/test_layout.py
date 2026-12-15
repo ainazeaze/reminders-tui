@@ -102,3 +102,14 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(self.app.displayed[0]["notes"], "A\nB")
         self.play("n", curses.KEY_HOME, "\x7f", "\x07")
         self.assertEqual(self.app.displayed[0]["notes"], "AB")
+
+    def test_postpone_keeps_selection(self):
+        from reminders_tui.model import postponed
+        self.play("j", "j")
+        before = self.app.displayed[2].copy()
+        self.play("s", "j", "\n")
+        after = self.app.displayed[self.app.index]
+        self.assertEqual(after["id"], before["id"])
+        self.assertEqual(after["due"], postponed(before["due"], 7))
+        self.assertEqual(postponed("2028-02-28 00:00", 1), "2028-02-29 00:00")
+        self.assertEqual(postponed("2026-12-31", 1), "2027-01-01")

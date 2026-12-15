@@ -138,7 +138,12 @@ class Reminders:
                 if "title" in fields:
                     item.setTitle_(fields["title"])
                 if "due" in fields:
-                    item.setDueDateComponents_(components(fields["due"]))
+                    due = components(fields["due"])
+                    start = format_due(item.startDateComponents())
+                    # Relative alarms use the start, which doesn't follow edits to due.
+                    if not start or start == format_due(item.dueDateComponents()):
+                        item.setStartDateComponents_(due)
+                    item.setDueDateComponents_(due)
                 if "notes" in fields:
                     item.setNotes_(fields["notes"] or None)
                 if "priority" in fields:

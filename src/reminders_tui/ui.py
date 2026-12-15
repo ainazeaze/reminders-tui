@@ -3,7 +3,7 @@ import time
 from . import editors, layout
 from uuid import uuid4
 
-from .model import PRIORITIES, VIEWS, Snapshot, parse_due, sample, visible
+from .model import PRIORITIES, VIEWS, Snapshot, parse_due, postponed, sample, visible
 
 
 class App:
@@ -106,6 +106,7 @@ class App:
                 self.data["items"].append(dict(id=str(uuid4()), done=False, **fields))
             else:
                 row.update(fields)
+                self.index = next((i for i, item in enumerate(self.rows()) if item is row), self.index)
             return
         self.line(self.h-2, 2, "Saving…", 3, c.A_BOLD)
         self.s.refresh()
@@ -255,6 +256,14 @@ class App:
             elif k == "a": self.edit(None)
             elif row and not self.sidebar:
                 if k == "i": self.expanded = True
+                elif k == "s":
+                    options = {days: postponed(row["due"], days) for days in (1, 7)}
+                    days = editors.choose(self, "Postpone", {
+                        1: "One day    · " + options[1],
+                        7: "One week   · " + options[7],
+                    })
+                    if days:
+                        self.save("edit", row, due=options[days])
                 elif k == "p":
                     current = row.get("priority", "none")
                     choice = editors.choose(self, "Priority", {k: k.title() for k in PRIORITIES}, current)

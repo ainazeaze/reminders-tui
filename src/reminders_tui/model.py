@@ -110,3 +110,9 @@ def filter_rows(data, view, query, completed, now):
 
 def visible(data, view, query, completed):
     return filter_rows(data, view, query, completed, datetime.now())[0]
+
+
+def postponed(due, days):
+    """Shift by calendar days and keep the original local wall time."""
+    start = date.fromisoformat(due[:10]) if due else date.today()
+    return str(start + timedelta(days=days)) + due[10:]
