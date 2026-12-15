@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "reminders-tui"
-version = "0.2.0"
+version = "0.3.0"
 description = "Color terminal interface for Apple Reminders"
 requires-python = ">=3.9"
 dependencies = ["pyobjc-framework-EventKit>=10; sys_platform == 'darwin'"]

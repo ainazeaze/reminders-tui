@@ -38,6 +38,11 @@ List colors use the closest available terminal palette colors.
 | → or Enter | Focus reminders |
 | Tab or Shift-Tab | Cycle views and lists |
 | a / e | Add or edit a title and due date |
+| p | Set priority to None, Low (!), Medium (!!), or High (!!!) |
+| n | Edit multiline notes. Enter adds a line, Ctrl-G saves, Esc cancels |
+| s | Postpone by one day or one week |
+| b | Set or clear an alert relative to the due time |
+| t | Repeat daily, weekly, monthly, or never |
 | Space | Complete or reopen |
 | i | Expand details when Tasks has focus. Scroll with ↑ ↓ and close with Esc or i |
 | c | Show or hide completed items outside Completed and Overdue |
@@ -69,6 +74,25 @@ The task list uses relative dates. Details show the exact date and time.
 EventKit does not expose
 Apple's flags, so this app leaves them untouched.
 
+## Scheduling
+
+Select a task with → and use ↑ or ↓ to choose a menu option. Press Enter
+to apply it or Esc to cancel. Press `i` to review the saved settings.
+
+- **Postpone** shifts the original due date and keeps its local time. If
+  there is no date, the shift starts from today. Check the preview for
+  overdue tasks, which may still be overdue after a shift.
+- **Alerts** require a timed due date. Choose the due time, 15 minutes,
+  one hour, or one day before it. macOS controls notification delivery.
+- **Repeat** requires a date. Set it after creating a reminder with `a`.
+  Apple Reminders manages future occurrences.
+- Turn off alerts before removing the time and turn off repeat before
+  clearing a recurring task's date. Edit custom alert or repeat rules in
+  Apple Reminders. The TUI leaves those rules intact.
+
+Demo mode previews the settings in memory. It doesn't send alerts or
+generate new occurrences.
+
 ## Sync
 
 Python uses EventKit through PyObjC. The app reloads after writes and
@@ -80,6 +104,7 @@ and iCloud sync. There is no separate database. Press `r` to refresh manually.
 - `reminders` launches the checkout from any directory.
 - `src/reminders_tui/__main__.py` handles arguments and terminal setup.
 - `src/reminders_tui/ui.py` handles navigation, edits and synchronization.
+- `src/reminders_tui/editors.py` handles choices and multiline note editing.
 - `src/reminders_tui/layout.py` draws the panes, progress bar and shortcuts.
 - `src/reminders_tui/model.py` handles dates, filters, sorting and demo data.
 - `src/reminders_tui/macos.py` uses EventKit to read and update Reminders.
