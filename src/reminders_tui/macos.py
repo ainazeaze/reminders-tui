@@ -8,6 +8,8 @@ import EventKit as EK
 import Foundation as NS
 import objc
 
+from .model import PRIORITIES, priority_name
+
 REMINDER = EK.EKEntityTypeReminder
 
 
@@ -51,6 +53,7 @@ def list_color(calendar):
 def as_row(item):
     return dict(id=str(item.calendarItemIdentifier()),
                 list=str(item.calendar().calendarIdentifier()),
+                priority=priority_name(item.priority()),
                 notes=str(item.notes() or ""),
                 title=str(item.title() or ""), done=bool(item.isCompleted()),
                 due=format_due(item.dueDateComponents()))
@@ -136,6 +139,10 @@ class Reminders:
                     item.setTitle_(fields["title"])
                 if "due" in fields:
                     item.setDueDateComponents_(components(fields["due"]))
+                if "notes" in fields:
+                    item.setNotes_(fields["notes"] or None)
+                if "priority" in fields:
+                    item.setPriority_(PRIORITIES[fields["priority"]])
                 if "done" in fields:
                     item.setCompleted_(fields["done"])
                 ok, error = self.store.saveReminder_commit_error_(item, True, None)

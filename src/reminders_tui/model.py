@@ -20,6 +20,7 @@ def sample() -> Snapshot:
         due = str(date.today() + timedelta(days=offset)) + clock if offset is not None else ""
         items.append(dict(id=str(i), list=lists[group]["id"], title=title,
                           due=due, done=i == 6))
+    items[1]["priority"] = "high"
     items[0]["notes"] = "Bring the architecture books back to the central branch."
     items[1]["notes"] = "Check the paper stock and compare the two color proofs."
     return dict(lists=lists, items=items, defaultList="Personal")
@@ -34,6 +35,15 @@ def parse_due(value):
             value = str(date.today() + timedelta(days=offset)) + value[len(word):]
     fmt = "%Y-%m-%d" + (" %H:%M" if " " in value else "")
     return datetime.strptime(value, fmt).strftime(fmt)
+
+
+PRIORITIES = {"none": 0, "low": 9, "medium": 5, "high": 1}
+
+
+def priority_name(number):
+    if not number:
+        return "none"
+    return "high" if number < 5 else "medium" if number == 5 else "low"
 
 
 VIEWS = {"all": "All reminders", "today": "Today", "scheduled": "Scheduled",

@@ -107,6 +107,8 @@ def details(app, row, views, inks, x, y, w, h, expanded):
         return
     lid = row["list"]
     due = row["due"] or "No date"
+    if row.get("priority", "none") != "none":
+        due += "  ·  " + row["priority"].title() + " priority"
     lines = []
     for text, color, attr in [(row["title"], 0, c.A_BOLD),
                               (views.get(lid, "")+"  ·  "+due, inks.get(lid, 1), 0),
@@ -134,7 +136,10 @@ def tasks(app, rows, views, now, x, w, h, active):
             label = row["due"]
         size = w-8-len(label)
         app.line(3+i, x+2, "✓ " if row["done"] else "○ ", 3 if row["done"] else 1, attr)
-        app.line(3+i, x+4, row["title"], 0, attr, size)
+        mark = {"high": "!!! ", "medium": "!! ", "low": "! "}.get(row.get("priority"), "")
+        if mark:
+            app.line(3+i, x+4, mark, 5 if len(mark) == 4 else 4, attr)
+        app.line(3+i, x+4+len(mark), row["title"], 0, attr, size-len(mark))
         app.line(3+i, x+w-2-len(label), label, 5 if late else 4, attr)
 
 
@@ -176,7 +181,7 @@ def draw(app):
             hints = ["↑↓ lists", "→ tasks", "a add", "/ find", "Tab next"]
         else:
             hints = ["← lists", "Space reopen" if row and row["done"] else "Space done", "i details",
-                     "a add", "e edit", "d delete", "/ find"]
+                     "a add", "e edit", "n notes", "p priority", "d delete", "/ find"]
         if app.view not in ("completed", "overdue"):
             hints.append("c hide done" if app.completed else "c show done")
         hints.append("r refresh")

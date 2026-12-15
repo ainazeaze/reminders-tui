@@ -1,9 +1,9 @@
 import curses as c
 import time
-from . import layout
+from . import editors, layout
 from uuid import uuid4
 
-from .model import VIEWS, Snapshot, parse_due, sample, visible
+from .model import PRIORITIES, VIEWS, Snapshot, parse_due, sample, visible
 
 
 class App:
@@ -255,6 +255,15 @@ class App:
             elif k == "a": self.edit(None)
             elif row and not self.sidebar:
                 if k == "i": self.expanded = True
+                elif k == "p":
+                    current = row.get("priority", "none")
+                    choice = editors.choose(self, "Priority", {k: k.title() for k in PRIORITIES}, current)
+                    if choice and choice != current:
+                        self.save("edit", row, priority=choice)
+                elif k == "n":
+                    value = editors.notes(self, row.get("notes", ""))
+                    if value is not None and value != row.get("notes", ""):
+                        self.save("edit", row, notes=value)
                 elif k == "e": self.edit(row)
                 elif k == " ": self.save("edit",row,done=not row["done"])
                 elif k == "d" and self.ask("Type yes to delete · "+row["title"])=="yes":

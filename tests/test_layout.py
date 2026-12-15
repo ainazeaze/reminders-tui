@@ -79,3 +79,26 @@ class LayoutTests(unittest.TestCase):
     def test_palette(self):
         self.assertEqual(palette_index("ff0000", 256), 196)
         self.assertEqual(palette_index("00ff00", 8), 2)
+
+
+class EditorTests(unittest.TestCase):
+    def setUp(self):
+        with patch("curses.has_colors", return_value=False), patch("curses.curs_set"):
+            self.app = App(Screen(80, 24), None, None)
+
+    def play(self, *keys):
+        with patch("curses.has_colors", return_value=False), patch.object(self.app, "read_key", side_effect=[*keys, "q"]):
+            self.app.run()
+
+    def test_priority_and_clear(self):
+        self.play("p", "k", "\n")
+        self.assertEqual(self.app.displayed[0]["priority"], "high")
+        self.play("p", "j", "\n")
+        self.assertEqual(self.app.displayed[0]["priority"], "none")
+
+    def test_notes(self):
+        self.play("n", "\x15", "A", "\n", "B", "\x07")
+        self.play("n", "X", "\x1b")
+        self.assertEqual(self.app.displayed[0]["notes"], "A\nB")
+        self.play("n", curses.KEY_HOME, "\x7f", "\x07")
+        self.assertEqual(self.app.displayed[0]["notes"], "AB")
