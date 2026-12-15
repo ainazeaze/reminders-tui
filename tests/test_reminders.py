@@ -87,3 +87,21 @@ class EventKitTests(unittest.TestCase):
         for value in ("", "2032-02-29", "2032-02-29 00:00", "2032-02-29 18:25"):
             with self.subTest(value=value):
                 self.assertEqual(format_due(components(value)), value)
+
+
+class SmartViewTests(unittest.TestCase):
+    def test_deadlines_and_progress(self):
+        from datetime import datetime
+        from reminders_tui.model import daily_progress, filter_rows, relative_date
+        now = datetime(2026, 12, 15, 13, 30)
+        data = sample()
+        for row, due in zip(data["items"], ["2026-12-13", "2026-12-15 13:29",
+                "2026-12-15", "2026-12-16", "2026-12-15 13:31", "", "2026-12-15"]):
+            row["due"] = due
+        rows, counts = filter_rows(data, "overdue", "", True, now)
+        self.assertEqual([r["id"] for r in rows], ["0", "1"])
+        self.assertEqual(counts["completed"], 1)
+        self.assertEqual(daily_progress(data, now.date()), (1, 4))
+        self.assertEqual(relative_date("2026-12-13", now), "2 days overdue")
+        self.assertEqual(relative_date("2026-12-16 00:00", now), "Tomorrow 00:00")
+        self.assertEqual(visible(data, "completed", "", False)[0]["id"], "6")

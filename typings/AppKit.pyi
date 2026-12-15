@@ -1,0 +1,3 @@
+class NSColorSpace:
+    @classmethod
+    def sRGBColorSpace(cls) -> "NSColorSpace": ...

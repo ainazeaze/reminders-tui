@@ -3,6 +3,7 @@ from concurrent.futures import Future, TimeoutError
 from datetime import datetime
 from threading import Event
 
+from AppKit import NSColorSpace
 import EventKit as EK
 import Foundation as NS
 import objc
@@ -38,9 +39,19 @@ def format_due(parts):
     return f"{day} {parts.hour():02}:{minute:02}"
 
 
+def list_color(calendar):
+    color = calendar.color()
+    rgb = color.colorUsingColorSpace_(NSColorSpace.sRGBColorSpace()) if color else None
+    if not rgb:
+        return ""
+    channels = rgb.redComponent(), rgb.greenComponent(), rgb.blueComponent()
+    return "".join(f"{round(channel * 255):02x}" for channel in channels)
+
+
 def as_row(item):
     return dict(id=str(item.calendarItemIdentifier()),
                 list=str(item.calendar().calendarIdentifier()),
+                notes=str(item.notes() or ""),
                 title=str(item.title() or ""), done=bool(item.isCompleted()),
                 due=format_due(item.dueDateComponents()))
 
@@ -84,18 +95,16 @@ class Reminders:
                 raise RuntimeError("Access request timed out. Press r to retry.") from None
         raise PermissionError("Allow access in Privacy & Security → Reminders, then press r")
 
-    def read(self, completed=False):
+    def read(self):
         with objc.autorelease_pool():
             self.authorize()
             calendars = self.store.calendarsForEntityType_(REMINDER)
-            lists = [dict(id=str(cal.calendarIdentifier()), name=str(cal.title()))
+            lists = [dict(id=str(cal.calendarIdentifier()), name=str(cal.title()),
+                          color=list_color(cal))
                      for cal in calendars]
             default = self.store.defaultCalendarForNewReminders()
-            if completed:
-                predicate = self.store.predicateForRemindersInCalendars_(None)
-            else:
-                predicate = self.store.predicateForIncompleteRemindersWithDueDateStarting_ending_calendars_(
-                    None, None, None)
+            # One snapshot keeps progress and the Completed view in sync.
+            predicate = self.store.predicateForRemindersInCalendars_(None)
             result = Future()
             token = self.store.fetchRemindersMatchingPredicate_completion_(predicate, result.set_result)
             try:

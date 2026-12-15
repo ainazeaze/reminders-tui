@@ -4,7 +4,7 @@ import unicodedata
 from datetime import date
 from uuid import uuid4
 
-from .model import Snapshot, parse_due, sample, visible
+from .model import VIEWS, Snapshot, parse_due, sample, visible
 
 
 def clip(value, width):
@@ -45,7 +45,7 @@ class App:
         return visible(self.data, self.view, self.query, self.completed)
 
     def views(self):
-        return {"all":"All reminders", "today":"Today", "scheduled":"Scheduled",
+        return {**VIEWS,
                 **{x["id"]:x["name"] for x in self.data["lists"]}}
 
     def read_key(self):
@@ -87,7 +87,7 @@ class App:
     def refresh(self):
         if not self.demo and not self.job:
             self.backend.changed.clear()
-            self.job = self.pool.submit(self.backend.read, completed=self.completed)
+            self.job = self.pool.submit(self.backend.read)
 
     def tick(self):
         if self.job and self.job.done():
@@ -238,7 +238,7 @@ class App:
 
     def edit(self, row):
         lid = row["list"] if row else self.view
-        if lid in ("all","today","scheduled"):
+        if lid in VIEWS:
             lid = self.data["defaultList"]
         if not lid:
             self.error = "Create a list in Reminders first"
@@ -292,7 +292,6 @@ class App:
             elif k == "r": self.refresh()
             elif k == "c":
                 self.completed = not self.completed
-                self.refresh()
             elif k == "a": self.edit(None)
             elif row and not self.sidebar:
                 if k == "e": self.edit(row)

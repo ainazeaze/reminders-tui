@@ -9,7 +9,8 @@ class Snapshot(TypedDict):
 
 
 def sample() -> Snapshot:
-    lists = [dict(id=name, name=name) for name in ("Personal", "Studio", "Groceries")]
+    lists = [dict(id=name, name=name, color=color) for name, color in
+             (("Personal", "ff9500"), ("Studio", "af52de"), ("Groceries", "34c759"))]
     items = []
     for i, (title, offset, clock, group) in enumerate([
         ("Return library books", -1, "", 0), ("Review the new prints", 0, " 14:30", 1),
@@ -19,6 +20,8 @@ def sample() -> Snapshot:
         due = str(date.today() + timedelta(days=offset)) + clock if offset is not None else ""
         items.append(dict(id=str(i), list=lists[group]["id"], title=title,
                           due=due, done=i == 6))
+    items[0]["notes"] = "Bring the architecture books back to the central branch."
+    items[1]["notes"] = "Check the paper stock and compare the two color proofs."
     return dict(lists=lists, items=items, defaultList="Personal")
 
 
@@ -33,17 +36,67 @@ def parse_due(value):
     return datetime.strptime(value, fmt).strftime(fmt)
 
 
+VIEWS = {"all": "All reminders", "today": "Today", "scheduled": "Scheduled",
+         "overdue": "Overdue", "completed": "Completed"}
+
+
+def overdue(due, now):
+    if not due:
+        return False
+    cutoff = now.isoformat(sep=" ", timespec="minutes")
+    return due < cutoff[:len(due)]
+
+
+def relative_date(due, now, done=False):
+    if not due:
+        return ""
+    delta = (date.fromisoformat(due[:10]) - now.date()).days
+    if delta < 0 and not done:
+        label = f"{-delta} day{'s' if delta != -1 else ''} overdue"
+    elif delta in (-1, 0, 1):
+        label = {-1: "Yesterday", 0: "Today", 1: "Tomorrow"}[delta]
+    elif 1 < delta <= 7:
+        label = f"In {delta} days"
+    else:
+        label = due[:10]
+    return label + due[10:]
+
+
+def daily_progress(data, today):
+    scheduled = [r for r in data["items"] if r["due"][:10] == str(today)]
+    return sum(bool(r["done"]) for r in scheduled), len(scheduled)
+
+
+def memberships(row, completed, now):
+    if row["done"]:
+        yield "completed"
+        if not completed:
+            return
+    yield "all"
+    yield row["list"]
+    due = row["due"]
+    if due:
+        yield "scheduled"
+        if due[:10] <= str(now.date()):
+            yield "today"
+        if not row["done"] and overdue(due, now):
+            yield "overdue"
+
+
+def filter_rows(data, view, query, completed, now):
+    counts = {}
+    rows = []
+    query = query.casefold()
+    for row in data["items"]:
+        if query not in row["title"].casefold():
+            continue
+        for key in memberships(row, completed, now):
+            counts[key] = counts.get(key, 0) + 1
+            if view == key:
+                rows.append(row)
+    rows.sort(key=lambda r: (r["done"], r["due"] or "z"))
+    return rows, counts
+
+
 def visible(data, view, query, completed):
-    today = str(date.today())
-    def match(row):
-        if row["done"] and not completed:
-            return False
-        if query.casefold() not in row["title"].casefold():
-            return False
-        if view == "today":
-            return row["due"] and row["due"][:10] <= today
-        if view == "scheduled":
-            return bool(row["due"])
-        return view == "all" or row["list"] == view
-    return sorted(filter(match, data["items"]),
-                  key=lambda r: (r["done"], r["due"] or "z"))
+    return filter_rows(data, view, query, completed, datetime.now())[0]
