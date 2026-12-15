@@ -1,0 +1,89 @@
+import curses
+import sys
+import unittest
+from datetime import date, timedelta
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from reminders_tui.model import parse_due, sample, visible
+from reminders_tui.ui import App
+
+
+class ReminderTests(unittest.TestCase):
+    def test_dates(self):
+        parse = parse_due
+        self.assertEqual(parse(""), "")
+        self.assertEqual(parse("today"), str(date.today()))
+        self.assertEqual(parse("Tomorrow 8:30"), f"{date.today()+timedelta(days=1)} 08:30")
+        self.assertEqual(parse("2030-01-03"), "2030-01-03")
+        for value in ("2026-02-29", "today 25:00", "yesterday"):
+            with self.assertRaises(ValueError):
+                parse(value)
+
+    def test_views(self):
+        data = sample()
+        def ids(view, query="", completed=False):
+            return [r["id"] for r in visible(data, view, query, completed)]
+        self.assertEqual(ids("today"), ["0", "2", "1"])
+        self.assertEqual(ids("scheduled"), ["0", "2", "1", "3", "4"])
+        self.assertEqual(ids("Studio", "PRINTS"), ["1"])
+        self.assertEqual(ids("all")[-1], "5")
+        self.assertEqual(ids("all", completed=True)[-1], "6")
+
+    def test_demo_writes(self):
+        ui = App.__new__(App)
+        ui.data = sample()
+        ui.demo = True
+        ui.save("add", None, title="Café", list="Personal", due="")
+        row = ui.data["items"][-1]
+        ui.save("edit", row, done=True)
+        self.assertTrue(row["done"])
+        ui.save("delete", row)
+        self.assertNotIn(row, ui.data["items"])
+
+
+class NavigationTests(unittest.TestCase):
+    def setUp(self):
+        self.ui = App.__new__(App)
+        self.ui.data = sample()
+        self.ui.sidebar = False
+        self.ui.view = "all"
+        self.ui.index = 0
+
+    def test_vertical_task_selection(self):
+        ui = self.ui
+        ui.navigate(curses.KEY_DOWN, 2)
+        ui.navigate(curses.KEY_DOWN, 2)
+        self.assertEqual((ui.view, ui.index), ("all", 1))
+        ui.navigate(curses.KEY_UP, 2)
+        self.assertEqual(ui.index, 0)
+
+    def test_pane_focus(self):
+        ui = self.ui
+        ui.navigate(curses.KEY_LEFT, 2)
+        self.assertEqual(ui.view, "all")
+        ui.navigate(curses.KEY_DOWN, 2)
+        self.assertEqual(ui.view, "today")
+        ui.navigate(curses.KEY_UP, 2)
+        ui.navigate(curses.KEY_RIGHT, 2)
+        ui.navigate(curses.KEY_DOWN, 2)
+        self.assertEqual((ui.view, ui.index), ("all", 1))
+
+    def test_empty_view(self):
+        ui = self.ui
+        ui.navigate(curses.KEY_DOWN, 0)
+        self.assertTrue(ui.sidebar)
+        self.assertEqual(ui.view, "today")
+
+
+class EventKitTests(unittest.TestCase):
+    def test_components(self):
+        try:
+            from reminders_tui.macos import components, format_due
+        except ModuleNotFoundError as exc:
+            if exc.name != "EventKit":
+                raise
+            self.skipTest("PyObjC EventKit bindings unavailable")
+        for value in ("", "2032-02-29", "2032-02-29 00:00", "2032-02-29 18:25"):
+            with self.subTest(value=value):
+                self.assertEqual(format_due(components(value)), value)
