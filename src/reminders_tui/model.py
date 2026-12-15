@@ -93,18 +93,40 @@ def memberships(row, completed, now):
             yield "overdue"
 
 
+def match_rank(title, query):
+    """Rank contiguous matches first, then ordered letters with fewer gaps."""
+    if not query:
+        return (0, 0)
+    title = title.casefold()
+    start = title.find(query)
+    if start >= 0:
+        return (0, start)
+    cursor = gaps = 0
+    for ch in query:
+        pos = title.find(ch, cursor)
+        if pos < 0:
+            return None
+        if cursor:
+            gaps += pos - cursor
+        cursor = pos + 1
+    return (1, gaps)
+
+
 def filter_rows(data, view, query, completed, now):
     counts = {}
     rows = []
-    query = query.casefold()
+    ranks = {}
+    query = query.strip().casefold()
     for row in data["items"]:
-        if query not in row["title"].casefold():
+        rank = match_rank(row["title"], query)
+        if rank is None:
             continue
         for key in memberships(row, completed, now):
             counts[key] = counts.get(key, 0) + 1
             if view == key:
+                ranks[row["id"]] = rank
                 rows.append(row)
-    rows.sort(key=lambda r: (r["done"], r["due"] or "z"))
+    rows.sort(key=lambda r: (ranks[r["id"]], r["done"], r["due"] or "z"))
     return rows, counts
 
 

@@ -131,3 +131,14 @@ class ScheduleTests(unittest.TestCase):
         self.assertTrue(schedule_error({}, {"repeat": "weekly"}))
         self.assertFalse(schedule_error({"due": "2030-03-01"}, {"repeat": "daily"}))
         self.assertTrue(schedule_error({"repeat": "monthly"}, {"due": ""}))
+
+
+class FuzzySearchTests(unittest.TestCase):
+    def test_subsequence_and_order(self):
+        self.assertEqual([r["id"] for r in visible(sample(), "all", "CFFBN", False)], ["2"])
+        self.assertEqual(visible(sample(), "all", "bbzz", False), [])
+        data = sample()
+        data["items"][3]["title"] = "Prt"
+        rows = visible(data, "all", "prt", False)
+        self.assertEqual(rows[0]["id"], "3")
+        self.assertIn("1", [r["id"] for r in rows])

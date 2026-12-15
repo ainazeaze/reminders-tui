@@ -157,9 +157,21 @@ class App:
             for i,t in enumerate(shortcuts):
                 self.line(i+1,2,t,1 if i==0 else 0)
 
-    def ask(self, label, value=""):
+    def search(self):
+        previous = self.query, self.index, self.sidebar
+        self.sidebar = False
+        self.index = 0
+        result = self.ask("Find · type letters in order", self.query, preview=True)
+        if result is None:
+            self.query, self.index, self.sidebar = previous
+        else:
+            self.query = result.strip()
+
+    def ask(self, label, value="", preview=False):
         pos = len(value)
         while True:
+            if preview:
+                self.query = value
             self.draw()
             if self.h < 12 or self.w < 48: return None
             for y in range(self.h-3,self.h):
@@ -255,9 +267,7 @@ class App:
             elif k == "?": self.help = True
             elif k == "\x1b": self.query,self.index = "",0
             elif k == "/":
-                query = self.ask("Find in this view",self.query)
-                if query is not None:
-                    self.query, self.index, self.sidebar = query, 0, False
+                self.search()
             elif self.job: continue
             elif self.error and k == "r" and self.demo: self.error = ""
             elif k == "r": self.refresh()
