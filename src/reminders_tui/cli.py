@@ -1,6 +1,9 @@
 """Non-interactive commands. Keep stdout usable in pipelines."""
 import argparse
 import json
+from uuid import uuid4
+
+from .dates import quick_add
 
 from .model import sample, visible
 
@@ -25,6 +28,14 @@ def parser():
             sub.add_argument("--all", action="store_true", help="include completed reminders")
         if name == "search":
             sub.add_argument("query", help="case-insensitive substring")
+    add = commands.add_parser("add", parents=[shared], help="create a reminder")
+    add.add_argument("title", help='title with optional date, e.g. "Buy milk tomorrow at 5pm"')
+    add.add_argument("-l", "--list", dest="target", help="destination list name or ID")
+    dates = add.add_mutually_exclusive_group()
+    dates.add_argument("--due", help='explicit date, e.g. "next Friday at noon"')
+    dates.add_argument("--literal", action="store_true", help="keep date words in the title")
+    done = commands.add_parser("done", parents=[shared], help="complete a reminder by ID")
+    done.add_argument("id", help="full ID printed by list")
     return root
 
 
@@ -67,6 +78,23 @@ def output(rows, data, as_json):
 
 def run(args, backend):
     data = backend.read() if backend else sample()
+    if args.command == "add":
+        title, due = quick_add(args.title, args.due, args.literal)
+        lid = resolve_list(data, args.target)
+        if not lid:
+            raise ValueError("No default list available. Choose a list with -l.")
+        fields = dict(title=title, due=due, list=lid)
+        rid = backend.save("add", **fields) if backend else str(uuid4())
+        output([dict(id=rid, done=False, **fields)], data, args.json)
+        return
+    if args.command == "done":
+        row = next((r for r in data["items"] if r["id"] == args.id), None)
+        if row is None:
+            raise ValueError("Unknown ID. Use the full ID printed by reminders list.")
+        if backend and not row["done"]:
+            backend.save("edit", list=row["list"], id=row["id"], done=True)
+        output([dict(row, done=True)], data, args.json)
+        return
     view = args.command if args.command in ("today", "overdue") else "all"
     rows = visible(data, view, "", getattr(args, "all", False))
     if args.target is not None:

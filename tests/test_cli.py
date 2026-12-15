@@ -37,3 +37,34 @@ class QueryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             resolve_list(data, "home")
         self.assertEqual(resolve_list(data, "2"), "2")
+
+
+class WriteTests(unittest.TestCase):
+    def test_explicit_and_inferred(self):
+        from datetime import date
+        from reminders_tui.dates import quick_add
+        today = date(2028, 2, 28)
+        for wording, expected in [
+            ("tomorrow at 5pm", "2028-02-29 17:00"),
+            ("today at 12 AM", "2028-02-28 00:00"),
+            ("next Monday at noon", "2028-03-06 12:00"),
+            ("in 2 weeks", "2028-03-13"),
+            ("2030-01-01 09:30", "2030-01-01 09:30"),
+        ]:
+            self.assertEqual(quick_add("Buy milk "+wording, today=today), ("Buy milk", expected))
+        self.assertEqual(quick_add("today"), ("today", ""))
+        self.assertEqual(quick_add("Plan tomorrow", literal=True), ("Plan tomorrow", ""))
+        self.assertEqual(quick_add("Plan tomorrow", "today", today=today),
+                         ("Plan tomorrow", "2028-02-28"))
+        for bad in ["today at 13pm", "2025-02-29", "next weekish", ""]:
+            with self.assertRaises(ValueError):
+                quick_add("Buy milk", bad)
+
+    def test_add_and_complete(self):
+        result = demo("add", "Buy milk tomorrow at 5pm", "-l", "groceries", "--json")
+        row, = json.loads(result.stdout)
+        self.assertEqual(row["title"], "Buy milk")
+        self.assertEqual(row["list_name"], "Groceries")
+        self.assertTrue(row["due"].endswith(" 17:00"))
+        self.assertTrue(json.loads(demo("done", "2", "--json").stdout)[0]["done"])
+        self.assertEqual(demo("done", "bad").returncode, 1)
