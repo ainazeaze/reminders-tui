@@ -8,7 +8,7 @@ import EventKit as EK
 import Foundation as NS
 import objc
 
-from .model import PRIORITIES, priority_name
+from .model import PRIORITIES, priority_name, schedule_error
 
 REMINDER = EK.EKEntityTypeReminder
 
@@ -50,9 +50,72 @@ def list_color(calendar):
     return "".join(f"{round(channel * 255):02x}" for channel in channels)
 
 
+OFFSETS = {"at": 0, "15m": -900, "1h": -3600, "1d": -86400}
+FREQUENCIES = {"daily": EK.EKRecurrenceFrequencyDaily,
+               "weekly": EK.EKRecurrenceFrequencyWeekly,
+               "monthly": EK.EKRecurrenceFrequencyMonthly}
+
+
+def alert_name(item):
+    alarms = item.alarms() or []
+    if not alarms:
+        return "none"
+    alarm = alarms[0]
+    if len(alarms) > 1 or alarm.absoluteDate() or alarm.proximity() or alarm.structuredLocation():
+        return "custom"
+    return next((k for k, v in OFFSETS.items() if v == alarm.relativeOffset()), "custom")
+
+
+def repeat_name(item):
+    rules = item.recurrenceRules() or []
+    if not rules:
+        return "none"
+    rule = rules[0]
+    if (len(rules) > 1 or rule.interval() != 1 or rule.recurrenceEnd()
+            or rule.daysOfTheWeek() or rule.daysOfTheMonth() or rule.monthsOfTheYear()
+            or rule.daysOfTheYear() or rule.weeksOfTheYear() or rule.setPositions()):
+        return "custom"
+    return next((k for k, v in FREQUENCIES.items() if v == rule.frequency()), "custom")
+
+
+def update_schedule(item, fields):
+    if not {"due", "alert", "repeat"}.intersection(fields):
+        return
+    old_due = format_due(item.dueDateComponents())
+    start = format_due(item.startDateComponents())
+    current = dict(due=old_due, alert=alert_name(item), repeat=repeat_name(item))
+    for field in ("alert", "repeat"):
+        if field in fields and current[field] == "custom":
+            raise ValueError(f"Edit custom {field} settings in Reminders")
+    error = schedule_error(current, fields)
+    if error:
+        raise ValueError(error)
+    if fields.get("alert", "none") != "none" and start and start != old_due:
+        raise ValueError("This reminder has a separate start date. Edit alerts in Reminders.")
+    if "due" in fields:
+        due = components(fields["due"])
+        # Relative alarms use the start, which doesn't follow edits to due.
+        if not start or start == old_due:
+            item.setStartDateComponents_(due)
+        item.setDueDateComponents_(due)
+    if "alert" in fields:
+        key = fields["alert"]
+        if key != "none" and not item.startDateComponents():
+            item.setStartDateComponents_(item.dueDateComponents())
+        item.setAlarms_([] if key == "none" else [EK.EKAlarm.alarmWithRelativeOffset_(OFFSETS[key])])
+    if "repeat" in fields:
+        key = fields["repeat"]
+        rules = []
+        if key != "none":
+            rules.append(EK.EKRecurrenceRule.alloc().initRecurrenceWithFrequency_interval_end_(
+                FREQUENCIES[key], 1, None))
+        item.setRecurrenceRules_(rules)
+
+
 def as_row(item):
     return dict(id=str(item.calendarItemIdentifier()),
                 list=str(item.calendar().calendarIdentifier()),
+                alert=alert_name(item), repeat=repeat_name(item),
                 priority=priority_name(item.priority()),
                 notes=str(item.notes() or ""),
                 title=str(item.title() or ""), done=bool(item.isCompleted()),
@@ -135,15 +198,9 @@ class Reminders:
             if action == "delete":
                 ok, error = self.store.removeReminder_commit_error_(item, True, None)
             elif action in ("add", "edit"):
+                update_schedule(item, fields)
                 if "title" in fields:
                     item.setTitle_(fields["title"])
-                if "due" in fields:
-                    due = components(fields["due"])
-                    start = format_due(item.startDateComponents())
-                    # Relative alarms use the start, which doesn't follow edits to due.
-                    if not start or start == format_due(item.dueDateComponents()):
-                        item.setStartDateComponents_(due)
-                    item.setDueDateComponents_(due)
                 if "notes" in fields:
                     item.setNotes_(fields["notes"] or None)
                 if "priority" in fields:

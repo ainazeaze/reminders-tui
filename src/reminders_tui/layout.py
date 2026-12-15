@@ -5,7 +5,7 @@ import unicodedata
 from datetime import datetime
 from functools import lru_cache
 
-from .model import VIEWS, daily_progress, filter_rows, overdue, relative_date
+from .model import ALERTS, REPEATS, VIEWS, daily_progress, filter_rows, overdue, relative_date
 
 
 def cells(ch):
@@ -109,6 +109,10 @@ def details(app, row, views, inks, x, y, w, h, expanded):
     due = row["due"] or "No date"
     if row.get("priority", "none") != "none":
         due += "  ·  " + row["priority"].title() + " priority"
+    if row.get("alert", "none") != "none":
+        due += "  ·  Alert " + ALERTS.get(row["alert"], "Custom")
+    if row.get("repeat", "none") != "none":
+        due += "  ·  Repeat " + REPEATS.get(row["repeat"], "Custom")
     lines = []
     for text, color, attr in [(row["title"], 0, c.A_BOLD),
                               (views.get(lid, "")+"  ·  "+due, inks.get(lid, 1), 0),
@@ -181,7 +185,7 @@ def draw(app):
             hints = ["↑↓ lists", "→ tasks", "a add", "/ find", "Tab next"]
         else:
             hints = ["← lists", "Space reopen" if row and row["done"] else "Space done", "i details",
-                     "a add", "e edit", "n notes", "p priority", "d delete", "/ find"]
+                     "a add", "e edit", "n notes", "p priority", "s postpone", "b alert", "t repeat", "d delete", "/ find"]
         if app.view not in ("completed", "overdue"):
             hints.append("c hide done" if app.completed else "c show done")
         hints.append("r refresh")

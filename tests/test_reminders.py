@@ -106,3 +106,28 @@ class SmartViewTests(unittest.TestCase):
         self.assertEqual(relative_date("2026-12-13", now), "2 days overdue")
         self.assertEqual(relative_date("2026-12-16 00:00", now), "Tomorrow 00:00")
         self.assertEqual(visible(data, "completed", "", False)[0]["id"], "6")
+
+
+class ScheduleTests(unittest.TestCase):
+    def test_native_custom_settings_are_preserved(self):
+        from unittest.mock import Mock
+        try:
+            from reminders_tui.macos import update_schedule
+        except ModuleNotFoundError:
+            self.skipTest("PyObjC unavailable")
+        item = Mock()
+        item.dueDateComponents.return_value = None
+        item.startDateComponents.return_value = None
+        item.alarms.return_value = [Mock(), Mock()]
+        item.recurrenceRules.return_value = [Mock(), Mock()]
+        for field in ("alert", "repeat"):
+            with self.assertRaisesRegex(ValueError, "custom"):
+                update_schedule(item, {field: "none"})
+        item.setAlarms_.assert_not_called()
+        item.setRecurrenceRules_.assert_not_called()
+
+    def test_repeat_requires_date(self):
+        from reminders_tui.model import schedule_error
+        self.assertTrue(schedule_error({}, {"repeat": "weekly"}))
+        self.assertFalse(schedule_error({"due": "2030-03-01"}, {"repeat": "daily"}))
+        self.assertTrue(schedule_error({"repeat": "monthly"}, {"due": ""}))

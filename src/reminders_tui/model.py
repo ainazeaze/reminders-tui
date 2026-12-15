@@ -116,3 +116,19 @@ def postponed(due, days):
     """Shift by calendar days and keep the original local wall time."""
     start = date.fromisoformat(due[:10]) if due else date.today()
     return str(start + timedelta(days=days)) + due[10:]
+
+
+ALERTS = {"none": "Off", "at": "At due time", "15m": "15 min before",
+          "1h": "1 hour before", "1d": "1 day before"}
+REPEATS = {"none": "Never", "daily": "Daily", "weekly": "Weekly", "monthly": "Monthly"}
+
+
+def schedule_error(row, changes):
+    due = changes.get("due", row.get("due", ""))
+    alert = changes.get("alert", row.get("alert", "none"))
+    repeat = changes.get("repeat", row.get("repeat", "none"))
+    if alert != "none" and " " not in due and ("due" in changes or "alert" in changes):
+        return "Set a due time with e or turn off the alert"
+    if repeat != "none" and not due and ("due" in changes or "repeat" in changes):
+        return "Set a date with e or turn off repeat"
+    return ""

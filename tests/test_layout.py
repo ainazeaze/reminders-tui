@@ -113,3 +113,14 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(after["due"], postponed(before["due"], 7))
         self.assertEqual(postponed("2028-02-28 00:00", 1), "2028-02-29 00:00")
         self.assertEqual(postponed("2026-12-31", 1), "2027-01-01")
+
+    def test_schedule(self):
+        self.play("b", "j", "\n")
+        self.assertIn("due time", self.app.error)
+        self.play("j", "j", "b", "j", "j", "\n", "t", "j", "j", "\n")
+        row = self.app.displayed[2]
+        self.assertEqual((row["alert"], row["repeat"]), ("15m", "weekly"))
+        self.app.save("edit", row, due="")
+        self.assertTrue(row["due"])
+        self.play("b", "k", "k", "\n", "t", "k", "k", "\n")
+        self.assertEqual((row["alert"], row["repeat"]), ("none", "none"))

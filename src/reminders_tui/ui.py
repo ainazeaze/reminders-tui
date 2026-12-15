@@ -3,7 +3,8 @@ import time
 from . import editors, layout
 from uuid import uuid4
 
-from .model import PRIORITIES, VIEWS, Snapshot, parse_due, postponed, sample, visible
+from .model import (ALERTS, PRIORITIES, REPEATS, VIEWS, Snapshot, parse_due,
+                    postponed, sample, schedule_error, visible)
 
 
 class App:
@@ -98,7 +99,9 @@ class App:
             self.refresh()
 
     def save(self, action, row, **fields):
-        self.error = ""
+        self.error = schedule_error(row or {}, fields)
+        if self.error:
+            return
         if self.demo:
             if action == "delete":
                 self.data["items"].remove(row)
@@ -139,12 +142,19 @@ class App:
         layout.draw(self)
         if self.help:
             self.s.erase()
-            for i,t in enumerate(["REMINDERS   /   Keys","↑ ↓  j k      Move in focused pane",
-                "← lists  → tasks    Tab cycles lists","Space         Complete or reopen",
-                "a  e  d       Add, edit, delete","c             Show/hide completed",
-                "/  Esc        Search, clear search","r  q          Refresh, quit",
-                "i             Details · ↑↓ scroll · Esc close","Add in a smart view uses the default list.",
-                "Any key returns"]):
+            shortcuts = [
+                "REMINDERS   /   Keys",
+                "↑↓ j/k move   ← lists   → tasks   Tab next",
+                "a add   e edit   d delete   Space complete",
+                "i details   ↑↓ scroll   Esc close",
+                "p priority   n notes   s postpone",
+                "b alert   t repeat   c show/hide completed",
+                "/ search   Esc clear   r refresh   q quit",
+                "Notes · Enter newline   Ctrl-G save",
+                "Alerts need a time. Repeat needs a date.",
+                "Any key returns",
+            ]
+            for i,t in enumerate(shortcuts):
                 self.line(i+1,2,t,1 if i==0 else 0)
 
     def ask(self, label, value=""):
@@ -264,11 +274,19 @@ class App:
                     })
                     if days:
                         self.save("edit", row, due=options[days])
-                elif k == "p":
-                    current = row.get("priority", "none")
-                    choice = editors.choose(self, "Priority", {k: k.title() for k in PRIORITIES}, current)
+                elif k in ("b", "t", "p"):
+                    field, choices = {
+                        "b": ("alert", ALERTS),
+                        "t": ("repeat", REPEATS),
+                        "p": ("priority", {name: name.title() for name in PRIORITIES}),
+                    }[k]
+                    current = row.get(field, "none")
+                    if current == "custom":
+                        self.error = f"Edit custom {field} settings in Reminders"
+                        continue
+                    choice = editors.choose(self, field.title(), choices, current)
                     if choice and choice != current:
-                        self.save("edit", row, priority=choice)
+                        self.save("edit", row, **{field: choice})
                 elif k == "n":
                     value = editors.notes(self, row.get("notes", ""))
                     if value is not None and value != row.get("notes", ""):
