@@ -1,22 +1,9 @@
 import curses as c
 import time
-import unicodedata
-from datetime import date
+from . import layout
 from uuid import uuid4
 
 from .model import VIEWS, Snapshot, parse_due, sample, visible
-
-
-def clip(value, width):
-    out = ""
-    for ch in value:
-        if not ch.isprintable():
-            ch = " "
-        width -= 0 if unicodedata.combining(ch) else (2 if unicodedata.east_asian_width(ch) in "WF" else 1)
-        if width < 0:
-            return out[:-1] + "…" if out else ""
-        out += ch
-    return out
 
 
 class App:
@@ -31,6 +18,10 @@ class App:
         self.status = "Demo · changes stay in memory" if self.demo else ""
         self.error = ""
         self.help = False
+        self.expanded = False
+        self.scroll = 0
+        self.displayed = []
+        self.inks = {}
         self.colors = [0] * 8
         if c.has_colors():
             c.use_default_colors()
@@ -91,7 +82,7 @@ class App:
 
     def tick(self):
         if self.job and self.job.done():
-            rows = self.rows()
+            rows = self.displayed
             key = rows[self.index]["id"] if self.index < len(rows) else None
             try:
                 self.data = self.job.result()
@@ -132,7 +123,7 @@ class App:
         if size <= 0 or y < 0 or y >= self.h:
             return
         try:
-            self.s.addstr(y, x, clip(text, size), self.colors[color] | attr)
+            self.s.addstr(y, x, layout.clip(text, size), self.colors[color] | attr)
         except c.error:
             pass
 
@@ -144,60 +135,14 @@ class App:
         if w < 48 or h < 12:
             self.line(0,0,"Resize to 48 × 12 or larger · q quits",4)
             return
-        views, rows = self.views(), self.rows()
-        self.index = max(0, min(self.index, len(rows)-1))
-        lists_active = self.sidebar or not rows
-        self.line(1,2,"●  REMINDERS",1,b)
-        self.line(1,17,"◀ Lists" if lists_active else "Tasks ▶",4,b)
-        self.line(1,w-20,date.today().strftime("%a  %d %b %Y"),0,dim)
-        self.line(2,2,"─"*(w-4),2)
-        x = 26 if w >= 80 and h >= 14 else 2
-        if x > 2:
-            keys = list(views)
-            for i,key in enumerate(keys[:3]):
-                self.line(4+i,2,(" ◉  "," ◷  ", " ◫  ")[i]+views[key].ljust(16),
-                          (1,3,4)[i],(rev if lists_active else b | c.A_UNDERLINE) if key == self.view else b)
-            self.line(8,3,"MY LISTS",0,dim)
-            start = max(3, keys.index(self.view)-max(0,h-14))
-            for i,key in enumerate(keys[start:][:max(0,h-13)]):
-                self.line(9+i,2," ●  "+views[key].ljust(16),1+(start+i)%6,
-                          (rev if lists_active else b | c.A_UNDERLINE) if key == self.view else 0,20)
-            for y in range(3,h-3):
-                self.line(y,23,"│",2,dim)
-        heading = views[self.view] + ("  / "+self.query if self.query else "")
-        self.line(3,x,heading,1,b,w-x-13)
-        self.line(3,w-12,("%d / %d" % (self.index+1 if rows else 0,len(rows))),0,dim)
-        capacity = h-9
-        start = max(0,min(self.index-capacity//2,len(rows)-capacity))
-        if not rows:
-            self.line(6,x,"Loading…" if self.job else "No reminders here · a to add",3)
-        today = str(date.today())
-        for y,r in enumerate(rows[start:start+capacity],5):
-            attr = rev if not lists_active and y-5+start == self.index else (dim if r["done"] else 0)
-            due = r["due"]
-            label = ("Today"+due[10:]) if due[:10] == today else due
-            self.line(y,x," ✓ " if r["done"] else " ○ ",3 if r["done"] else 1,attr)
-            self.line(y,x+3,r["title"].ljust(w-x-22),0,attr,w-x-22)
-            self.line(y,w-19,label.rjust(17),5 if due and due[:10]<today else 4,attr)
-        self.line(h-4,2,"─"*(w-4),2)
-        if lists_active:
-            self.line(h-3,2,"↑ ↓ lists   → tasks",4,b,w-24)
-        elif rows:
-            r = rows[self.index]
-            self.line(h-3,2,views.get(r["list"],"")+"  ·  "+r["title"],6,b,w-24)
-        self.line(h-3,w-21,"Including done" if self.completed else "Open only",3)
-        self.line(h-2,2,self.error or ("Syncing…" if self.job else self.status),5 if self.error else 1)
-        hints = "? help  a add  Space done  ← lists  q quit" if not lists_active else "? help  a add  ↑ ↓ move  → tasks  q quit"
-        if not lists_active and w >= 74: hints += "  e edit  c done  / find"
-        if w >= 85: hints += "  r refresh"
-        self.line(h-1,2,hints,0,b)
+        layout.draw(self)
         if self.help:
             self.s.erase()
             for i,t in enumerate(["REMINDERS   /   Keys","↑ ↓  j k      Move in focused pane",
                 "← lists  → tasks    Tab cycles lists","Space         Complete or reopen",
                 "a  e  d       Add, edit, delete","c             Show/hide completed",
                 "/  Esc        Search, clear search","r  q          Refresh, quit",
-                "Today includes overdue items.","Add in a smart view uses the default list.",
+                "i             Details · ↑↓ scroll · Esc close","Add in a smart view uses the default list.",
                 "Any key returns"]):
                 self.line(i+1,2,t,1 if i==0 else 0)
 
@@ -211,7 +156,7 @@ class App:
                 self.s.clrtoeol()
             self.line(self.h-3,2,label,1,c.A_BOLD)
             left = value[:pos][::-1]
-            prefix = clip(left,max(0,self.w-7))[::-1]
+            prefix = layout.clip(left,max(0,self.w-7))[::-1]
             self.line(self.h-2,2,prefix)
             y,x = self.s.getyx()
             self.line(y,x,value[pos:pos+1] or " ",0,c.A_REVERSE)
@@ -265,19 +210,34 @@ class App:
 
     def run(self):
         self.refresh()
+        redraw = True
+        minute = None
         while True:
+            previous_job = self.job
             self.tick()
-            self.draw()
+            # Recompute counts and deadlines on input, sync or minute rollover.
+            current = time.time() // 60
+            if redraw or previous_job is not self.job or current != minute:
+                self.draw()
+                minute = current
+                redraw = False
             try:
                 k = self.read_key()
             except c.error:
                 continue
+            redraw = True
             if self.help:
                 self.help = False
                 continue
             if k == "q": return
             if self.w < 48 or self.h < 12: continue
-            rows = self.rows()
+            if self.expanded:
+                if k in ("j", c.KEY_DOWN): self.scroll += 1
+                elif k in ("k", c.KEY_UP): self.scroll = max(0, self.scroll-1)
+                elif k == "?": self.help = True
+                elif k in ("i", "\x1b"): self.expanded = False
+                continue
+            rows = self.displayed
             row = rows[self.index] if rows else None
             if self.navigate(k, len(rows)):
                 continue
@@ -290,7 +250,9 @@ class App:
             elif self.job: continue
             elif self.error and k == "r" and self.demo: self.error = ""
             elif k == "r": self.refresh()
-            elif k == "c":
+            elif k == "i" and row:
+                self.expanded = True
+            elif k == "c" and self.view not in ("completed", "overdue"):
                 self.completed = not self.completed
             elif k == "a": self.edit(None)
             elif row and not self.sidebar:

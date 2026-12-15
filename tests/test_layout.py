@@ -1,0 +1,63 @@
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from reminders_tui.layout import palette_index, wrap
+from reminders_tui.ui import App
+
+
+class Screen:
+    def __init__(self, width, height):
+        self.size = height, width
+
+    def getmaxyx(self):
+        return self.size
+
+    def erase(self):
+        height, width = self.size
+        self.grid = [[" "] * width for _ in range(height)]
+
+    def addstr(self, y, x, text, attr):
+        for i, ch in enumerate(text):
+            self.grid[y][x+i] = ch
+
+    def text(self):
+        return "\n".join("".join(row) for row in self.grid)
+
+    def keypad(self, enabled):
+        pass
+
+    def timeout(self, ms):
+        pass
+
+
+class LayoutTests(unittest.TestCase):
+    def render(self, width, height, sidebar=False, expanded=False):
+        screen = Screen(width, height)
+        with patch("curses.has_colors", return_value=False), patch("curses.curs_set"):
+            app = App(screen, None, None)
+            app.sidebar = sidebar
+            app.expanded = expanded
+            app.draw()
+        return screen.text()
+
+    def test_details_and_counts(self):
+        text = self.render(94, 25)
+        for label in ("1/6", "Today  1/3", "Details", "architecture books", "i details"):
+            self.assertIn(label, text)
+        self.assertIn("↑↓ lists", self.render(80, 24, sidebar=True))
+
+    def test_minimum_size(self):
+        self.assertIn("Return library books", self.render(48, 12))
+        self.assertIn("Completed", self.render(48, 12, sidebar=True))
+        self.assertIn("central branch", self.render(48, 12, expanded=True))
+        self.assertIn("Resize", self.render(47, 11))
+
+    def test_wide_notes(self):
+        self.assertEqual(list(wrap("東京駅\nA", 4)), ["東京", "駅", "A"])
+
+    def test_palette(self):
+        self.assertEqual(palette_index("ff0000", 256), 196)
+        self.assertEqual(palette_index("00ff00", 8), 2)
