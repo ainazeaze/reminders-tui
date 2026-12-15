@@ -8,6 +8,44 @@ reminders --demo   # sample data, no access to Reminders
 reminders            # live Apple Reminders
 ```
 
+## Command line
+
+Run `reminders` without arguments for the interactive app. Use a command
+for a single operation. Add `--demo` to try any command with fresh sample
+data. Demo changes last for one invocation.
+
+```sh
+reminders list
+reminders list -l Work --all --json
+reminders today
+reminders overdue
+reminders search "meeting"
+reminders add "Buy milk tomorrow at 5pm" -l Home
+reminders add "Send invoice" --due "next Friday at noon"
+reminders add "Plan tomorrow" --literal
+reminders done "<full ID from the first column>"
+```
+
+Queries show open reminders by default. Use `--all` with list, today or
+search to include completed items. Today includes overdue reminders.
+Shell search matches a case-insensitive substring. Each query accepts
+`-l` or `--list` with a list name or ID. Add uses the default list unless
+you specify one. If names collide, use the list ID from JSON.
+
+Quick add recognizes a trailing date in English. Use today, tomorrow,
+next Friday (or another weekday), in 3 days, in 2 weeks, or YYYY-MM-DD.
+Optionally append a local time such as 17:00, at 5pm, noon or midnight.
+Other wording stays in the title. Use `--literal` to skip parsing or
+`--due` to supply a separate date and keep the whole title.
+
+Every command accepts `--json` and prints an array, including for a single
+write. Each entry contains the reminder ID, list ID (`list`), list name
+(`list_name`), title, notes, due date, completion flag (`done`), priority,
+alert and repeat settings. Errors go to stderr with a nonzero exit code.
+Use the full reminder ID for `done`. It never uses the row position.
+
+## Installation
+
 The command on this Mac is a symlink from `~/.local/bin/reminders` to the
 checkout's launcher. Edits take effect at the next launch. Keep the checkout
 in place or update the link if you move it.
@@ -49,6 +87,10 @@ List colors use the closest available terminal palette colors.
 | / or Esc | Search titles in the current view / clear search |
 | d | Delete after typing yes and pressing Enter |
 | r / ? / q | Refresh / help / quit |
+
+Press / to preview fuzzy matches while typing. For example, `cffbn` matches
+“Pick up coffee beans”. Enter keeps the filter. Esc cancels an edit or
+clears an applied filter.
 
 The header shows which pane has focus. In an empty view, ↑ and ↓ navigate
 lists automatically. Press → to select reminders in a populated view.
@@ -102,7 +144,9 @@ and iCloud sync. There is no separate database. Press `r` to refresh manually.
 ## Source layout
 
 - `reminders` launches the checkout from any directory.
-- `src/reminders_tui/__main__.py` handles arguments and terminal setup.
+- `src/reminders_tui/__main__.py` handles startup and terminal setup.
+- `src/reminders_tui/cli.py` handles shell commands and JSON output.
+- `src/reminders_tui/dates.py` parses quick-add dates.
 - `src/reminders_tui/ui.py` handles navigation, edits and synchronization.
 - `src/reminders_tui/editors.py` handles choices and multiline note editing.
 - `src/reminders_tui/layout.py` draws the panes, progress bar and shortcuts.
