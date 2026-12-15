@@ -1,3 +1,4 @@
+import curses
 import sys
 import unittest
 from pathlib import Path
@@ -48,6 +49,23 @@ class LayoutTests(unittest.TestCase):
         for label in ("1/6", "Today  1/3", "Details", "architecture books", "i details"):
             self.assertIn(label, text)
         self.assertIn("↑↓ lists", self.render(80, 24, sidebar=True))
+
+    def test_details_follow_task_focus(self):
+        screen = Screen(94, 25)
+        with patch("curses.has_colors", return_value=False), patch("curses.curs_set"):
+            app = App(screen, None, None)
+            with patch.object(app, "read_key", side_effect=["j", curses.KEY_LEFT, "i", "q"]):
+                app.run()
+            self.assertFalse(app.expanded)
+            self.assertNotIn("details", screen.text().lower())
+            self.assertIn("↑↓ lists", screen.text())
+            with patch.object(app, "read_key", side_effect=[curses.KEY_RIGHT, "q"]):
+                app.run()
+            self.assertIn("Details", screen.text())
+            self.assertEqual(app.index, 1)
+            with patch.object(app, "read_key", side_effect=["i", "q"]):
+                app.run()
+            self.assertTrue(app.expanded)
 
     def test_minimum_size(self):
         self.assertIn("Return library books", self.render(48, 12))

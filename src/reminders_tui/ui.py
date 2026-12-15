@@ -250,13 +250,12 @@ class App:
             elif self.job: continue
             elif self.error and k == "r" and self.demo: self.error = ""
             elif k == "r": self.refresh()
-            elif k == "i" and row:
-                self.expanded = True
             elif k == "c" and self.view not in ("completed", "overdue"):
                 self.completed = not self.completed
             elif k == "a": self.edit(None)
             elif row and not self.sidebar:
-                if k == "e": self.edit(row)
+                if k == "i": self.expanded = True
+                elif k == "e": self.edit(row)
                 elif k == " ": self.save("edit",row,done=not row["done"])
                 elif k == "d" and self.ask("Type yes to delete · "+row["title"])=="yes":
                     self.save("delete",row)

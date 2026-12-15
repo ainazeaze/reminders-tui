@@ -27,7 +27,8 @@ in System Settings → Privacy & Security → Reminders, then restart the app.
 Use at least 48 columns and 12 rows.
 At 80 columns and 14 rows the lists and reminders appear side by side.
 In smaller windows, use ← and → to switch between them. At 19 rows or
-more, the selected reminder has a details preview below the task list.
+more, a details preview appears below the task list while Tasks has focus.
+Focusing Lists hides the preview and gives the task list the full height.
 List colors use the closest available terminal palette colors.
 
 | Keys | Action |
@@ -38,7 +39,7 @@ List colors use the closest available terminal palette colors.
 | Tab or Shift-Tab | Cycle views and lists |
 | a / e | Add or edit a title and due date |
 | Space | Complete or reopen |
-| i | Expand read-only details and notes. Scroll with ↑ ↓ and close with Esc or i |
+| i | Expand details when Tasks has focus. Scroll with ↑ ↓ and close with Esc or i |
 | c | Show or hide completed items outside Completed and Overdue |
 | / or Esc | Search titles in the current view / clear search |
 | d | Delete after typing yes and pressing Enter |

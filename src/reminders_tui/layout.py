@@ -146,6 +146,9 @@ def draw(app):
     app.index = min(max(app.index, 0), max(0, len(rows)-1))
     row = rows[app.index] if rows else None
     lists = app.sidebar or not rows
+    if lists:
+        app.expanded = False
+        app.scroll = 0
     w, h = app.w-1, app.h-4
     app.line(0, 1, "● REMINDERS", 1, c.A_BOLD)
     if w >= 64:
@@ -165,14 +168,12 @@ def draw(app):
         if split or app.sidebar:
             sidebar(app, views, counts, inks, x-1 if split else w, h, lists)
         if split or not app.sidebar:
-            info = min(9, h//3) if h >= 15 and rows else 0
+            info = min(9, h//3) if h >= 15 and not lists else 0
             tasks(app, rows, views, now, x, w-x, h-info, not lists)
             if info:
                 details(app, row, views, inks, x, 2+h-info, w-x, info, False)
         if lists:
             hints = ["↑↓ lists", "→ tasks", "a add", "/ find", "Tab next"]
-            if row and split:
-                hints.append("i details")
         else:
             hints = ["← lists", "Space reopen" if row and row["done"] else "Space done", "i details",
                      "a add", "e edit", "d delete", "/ find"]
