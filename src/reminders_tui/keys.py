@@ -17,8 +17,10 @@ class Binding:
 BINDINGS = {
     "up": Binding(c.KEY_UP, "up", ("k",)),
     "down": Binding(c.KEY_DOWN, "down", ("j",)),
-    "lists": Binding(c.KEY_LEFT, "lists"),
-    "tasks": Binding(c.KEY_RIGHT, "tasks", ("\n",)),
+    "lists": Binding(c.KEY_LEFT, "lists", ("h",)),
+    "tasks": Binding(c.KEY_RIGHT, "tasks", ("l", "\n")),
+    "first": Binding("gg", "first"),
+    "last": Binding("G", "last"),
     "next": Binding("\t", "next"),
     "previous": Binding(c.KEY_BTAB, "previous"),
     "toggle": Binding(" ", "done"),
@@ -30,7 +32,7 @@ BINDINGS = {
     "postpone": Binding("s", "postpone"),
     "alert": Binding("b", "alert"),
     "repeat": Binding("t", "repeat"),
-    "delete": Binding("d", "delete"),
+    "delete": Binding("dd", "delete"),
     "search": Binding("/", "find"),
     "completed": Binding("c", "show done"),
     "clear": Binding("\x1b", "clear"),
@@ -47,6 +49,7 @@ NAMES = {
     "\t": "Tab",
     " ": "Space",
     "\x1b": "Esc",
+    "\n": "Enter",
 }
 SPECIAL = {
     "up": c.KEY_UP,
@@ -59,16 +62,16 @@ SPECIAL = {
     "esc": "\x1b",
     "enter": "\n",
 }
-NAMES["\n"] = "Enter"
+SEQUENCE_SECONDS = 1.0
 
 
 def parse_key(value: str) -> Key:
     if isinstance(value, str):
         if value.lower() in SPECIAL:
             return SPECIAL[value.lower()]
-        if len(value) == 1 and value.isprintable():
+        if 1 <= len(value) <= 2 and value.isprintable() and not any(ch.isspace() for ch in value):
             return value
-    raise ValueError(f"Invalid key {value!r}. Use a character or {', '.join(SPECIAL)}.")
+    raise ValueError(f"Invalid key {value!r}. Use one or two characters, or {', '.join(SPECIAL)}.")
 
 
 def canonical(key: Key) -> Key:
@@ -80,6 +83,8 @@ class KeyMap:
     bindings: dict[str, Binding] = field(default_factory=lambda: BINDINGS.copy())
     actions: dict[Key, str] = field(init=False, default_factory=dict)
 
+    prefixes: set[str] = field(init=False, default_factory=set)
+
     def __post_init__(self):
         for action, binding in self.bindings.items():
             for key in (binding.key, *binding.aliases):
@@ -88,6 +93,11 @@ class KeyMap:
                         f"Key {NAMES.get(key, str(key))!r} used by {self.actions[key]} and {action}"
                     )
                 self.actions[key] = action
+                if isinstance(key, str) and len(key) == 2:
+                    self.prefixes.add(key[0])
+        for prefix in self.prefixes:
+            if prefix in self.actions:
+                raise ValueError(f"{prefix!r} is both a shortcut and the start of a sequence")
 
     @classmethod
     def from_config(cls, overrides):

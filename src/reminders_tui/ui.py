@@ -6,6 +6,7 @@ from . import editors, layout, theme
 from .config import Preferences
 from .dates import parse_due, postponed
 from .demo import DemoBackend
+from .keys import SEQUENCE_SECONDS
 from .model import ALERTS, PRIORITIES, REPEATS, VIEWS, Snapshot, daily_progress, filter_rows
 from .service import ReminderService
 from .theme import ACCENT, ESCAPE_MS, MIN_HEIGHT, MIN_WIDTH, POLL_MS, WARNING
@@ -15,6 +16,8 @@ class App:
     def __init__(self, screen, backend, pool, preferences=None):
         preferences = preferences or Preferences()
         self.keys = preferences.keys
+        self.pending_key = ""
+        self.pending_until = 0.0
         self.help_page = 0
         self.help_pages = 1
         if backend is None:
@@ -101,6 +104,13 @@ class App:
             self.sidebar = True
         elif action == "tasks":
             self.sidebar = False
+        elif action in ("first", "last"):
+            if self.sidebar or not count:
+                self.sidebar = True
+                self.view = list(self.views())[0 if action == "first" else -1]
+                self.index = 0
+            else:
+                self.index = 0 if action == "first" else count - 1
         elif action in ("next", "previous", "down", "up"):
             step = 1 if action in ("next", "down") else -1
             if action in ("next", "previous") or self.sidebar or not count:
@@ -305,11 +315,29 @@ class App:
         else:
             self.save("add", None, title=title, due=due, list=lid)
 
+    def command_key(self, key):
+        """Resolve a prefix without blocking the main loop or swallowing a new command."""
+        now = time.monotonic()
+        prefix, self.pending_key = self.pending_key, ""
+        if prefix and now < self.pending_until:
+            if key == "\x1b":
+                return None
+            if isinstance(key, str) and prefix + key in self.keys.actions:
+                return prefix + key
+        if key in self.keys.prefixes:
+            self.pending_key = key
+            self.pending_until = now + SEQUENCE_SECONDS
+            return None
+        return key
+
     def run(self):
         self.refresh()
         redraw = True
         minute = None
         while True:
+            if self.pending_key and time.monotonic() >= self.pending_until:
+                self.pending_key = ""
+                redraw = True
             previous_job = self.job
             self.tick()
             # Recompute counts and deadlines on input, sync or minute rollover.
@@ -323,6 +351,9 @@ class App:
             except c.error:
                 continue
             redraw = True
+            k = self.command_key(k)
+            if k is None:
+                continue
             action = self.keys.action(k)
             if self.help:
                 if action == "help" and self.help_pages > 1:
@@ -349,6 +380,12 @@ class App:
                 self.scroll += 1
             elif action == "up":
                 self.scroll = max(0, self.scroll - 1)
+            elif action == "first":
+                self.scroll = 0
+            elif action == "last":
+                self.scroll = len(
+                    layout.detail_lines(self.displayed[self.index], self.views(), {}, self.w - 1)
+                )
             elif action in ("details", "clear"):
                 self.expanded = False
         elif action == "clear":

@@ -107,3 +107,54 @@ class BindingTests(unittest.TestCase):
             app.draw()
             self.assertIn("v details", screen.text())
             self.assertNotIn("i details", screen.text())
+
+
+class VimTests(unittest.TestCase):
+    def setUp(self):
+        with patch("curses.has_colors", return_value=False), patch("curses.curs_set"):
+            self.app = App(Screen(88, 24), None, None)
+
+    def play(self, *keys):
+        with patch.object(self.app, "read_key", side_effect=[*keys, "q"]):
+            self.app.run()
+
+    def test_panes_and_jumps(self):
+        self.play("G")
+        self.assertEqual(self.app.index, len(self.app.displayed) - 1)
+        self.play("g", "g")
+        self.assertEqual(self.app.index, 0)
+        self.play("h", "G")
+        self.assertTrue(self.app.sidebar)
+        self.assertEqual(self.app.view, "Groceries")
+        self.play("g", "g", "l", "j")
+        self.assertFalse(self.app.sidebar)
+        self.assertEqual((self.app.view, self.app.index), ("all", 1))
+
+    def test_delete_is_confirmed_and_only_in_tasks(self):
+        with patch.object(self.app, "ask", side_effect=[None, "yes"]) as ask:
+            self.play("h", "d", "d", "l", "d", "\x1b")
+            ask.assert_not_called()
+            self.play("d", "d")
+            self.assertEqual(len(self.app.displayed), 6)
+            self.play("d", "d")
+            self.assertEqual(len(self.app.displayed), 5)
+            self.assertEqual(ask.call_count, 2)
+
+    def test_sequence_timeout_and_mismatch(self):
+        with patch("reminders_tui.ui.time.monotonic", side_effect=[0, 2, 2.1, 3, 3.1]):
+            self.assertIsNone(self.app.command_key("d"))
+            self.assertIsNone(self.app.command_key("d"))
+            self.assertEqual(self.app.command_key("j"), "j")
+            self.assertIsNone(self.app.command_key("g"))
+            self.assertEqual(self.app.command_key("g"), "gg")
+
+    def test_rebinding_sequences(self):
+        for key in ("g", "dd", "qa"):
+            with self.assertRaises(ValueError):
+                parse({"keys": {"add": key}})
+        self.app.keys = parse({"keys": {"first": "zz", "delete": "x"}}).keys
+        self.play("G", "z", "z")
+        self.assertEqual(self.app.index, 0)
+        with patch.object(self.app, "ask", return_value=None) as ask:
+            self.play("d", "d", "x")
+            ask.assert_called_once()

@@ -187,7 +187,9 @@ def draw(app):
     mode = {"completed": "Completed", "overdue": "Overdue"}.get(
         app.view, "Including done" if app.completed else "Open only"
     )
-    if not error:
+    if app.pending_key:
+        app.line(app.h - 2, w - 15, app.pending_key + "…", ACCENT, c.A_BOLD)
+    elif not error:
         app.line(app.h - 2, w - 1 - len(mode), mode, 0, c.A_DIM)
     fixed = app.keys.hint("help") + "  " + app.keys.hint("quit")
     pos = 1
