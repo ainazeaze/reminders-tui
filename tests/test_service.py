@@ -52,7 +52,10 @@ class NativeTests(unittest.TestCase):
                 self.backend.authorize()
 
     def test_timeout_cancels_fetch(self):
-        with patch.object(self.backend, "catalog", return_value={}), patch.object(macos, "Future") as future:
+        with (
+            patch.object(self.backend, "catalog", return_value={}),
+            patch.object(macos, "Future") as future,
+        ):
             future.return_value.result.side_effect = TimeoutError()
             with self.assertRaisesRegex(RuntimeError, "timed out"):
                 self.backend.read()
@@ -61,6 +64,7 @@ class NativeTests(unittest.TestCase):
     def test_preserve_timezone(self):
         assert macos is not None
         import Foundation as ns
+
         original = macos.components("2030-01-01 09:00")
         original.setTimeZone_(ns.NSTimeZone.timeZoneWithName_("America/New_York"))
         new = macos.components("2030-07-01 09:00", original)
@@ -69,9 +73,11 @@ class NativeTests(unittest.TestCase):
 
     def test_calendar_day_and_timezone(self):
         from datetime import datetime, timezone
+
         from reminders_tui.dates import local_due
+
         row = {"due": "2030-07-01 09:00", "timezone": "America/New_York"}
-        expected = datetime(2030,7,1,13,tzinfo=timezone.utc).astimezone()
+        expected = datetime(2030, 7, 1, 13, tzinfo=timezone.utc).astimezone()
         self.assertEqual(local_due(row), expected.strftime("%Y-%m-%d %H:%M"))
         row["due"] = "2030-07-01"
         self.assertEqual(local_due(row), row["due"])

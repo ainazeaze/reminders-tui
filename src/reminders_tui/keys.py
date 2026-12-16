@@ -1,4 +1,5 @@
 """One definition for command dispatch, help and contextual hints."""
+
 import curses as c
 from dataclasses import dataclass
 from typing import Union
@@ -37,10 +38,19 @@ BINDINGS = {
     "help": Binding("?", "help"),
     "quit": Binding("q", "quit"),
 }
-NAMES = {c.KEY_UP:"↑", c.KEY_DOWN:"↓", c.KEY_LEFT:"←", c.KEY_RIGHT:"→",
-         c.KEY_BTAB:"Shift-Tab", "\t":"Tab", " ":"Space", "\x1b":"Esc"}
-ACTIONS = {key: action for action, binding in BINDINGS.items()
-           for key in (binding.key, *binding.aliases)}
+NAMES = {
+    c.KEY_UP: "↑",
+    c.KEY_DOWN: "↓",
+    c.KEY_LEFT: "←",
+    c.KEY_RIGHT: "→",
+    c.KEY_BTAB: "Shift-Tab",
+    "\t": "Tab",
+    " ": "Space",
+    "\x1b": "Esc",
+}
+ACTIONS = {
+    key: action for action, binding in BINDINGS.items() for key in (binding.key, *binding.aliases)
+}
 
 
 def key_name(action: str) -> str:
@@ -79,8 +89,23 @@ def footer(lists, expanded, done, completed, view):
         hints = [movement("lists"), *map(hint, ("tasks", "add", "search", "next"))]
     else:
         hints = [hint("lists"), hint("toggle", "reopen" if done else "")]
-        hints.extend(map(hint, ("details", "add", "edit", "notes", "priority",
-                                "postpone", "alert", "repeat", "delete", "search")))
+        hints.extend(
+            map(
+                hint,
+                (
+                    "details",
+                    "add",
+                    "edit",
+                    "notes",
+                    "priority",
+                    "postpone",
+                    "alert",
+                    "repeat",
+                    "delete",
+                    "search",
+                ),
+            )
+        )
     if view not in ("completed", "overdue"):
         hints.append(hint("completed", "hide done" if completed else ""))
     return [*hints, hint("refresh")]

@@ -1,20 +1,23 @@
 """Non-interactive commands. Keep stdout usable in pipelines."""
+
 import argparse
 import json
-from .service import ReminderService
 
 from .dates import quick_add
-
 from .model import visible
+from .service import ReminderService
 
 
 def parser():
-    root = argparse.ArgumentParser(description="Manage Apple Reminders. With no command, open the TUI.")
+    root = argparse.ArgumentParser(
+        description="Manage Apple Reminders. With no command, open the TUI."
+    )
     root.add_argument("--demo", action="store_true", help="use temporary sample data")
     commands = root.add_subparsers(dest="command")
     shared = argparse.ArgumentParser(add_help=False)
-    shared.add_argument("--demo", action="store_true", default=argparse.SUPPRESS,
-                        help="use temporary sample data")
+    shared.add_argument(
+        "--demo", action="store_true", default=argparse.SUPPRESS, help="use temporary sample data"
+    )
     shared.add_argument("--json", action="store_true", help="print machine-readable JSON")
     for name, description in (
         ("list", "list open reminders"),
@@ -45,8 +48,7 @@ def resolve_list(data, target):
     for entry in data["lists"]:
         if entry["id"] == target:
             return target
-    ids = [entry["id"] for entry in data["lists"]
-           if entry["name"].casefold() == target.casefold()]
+    ids = [entry["id"] for entry in data["lists"] if entry["name"].casefold() == target.casefold()]
     if not ids:
         raise ValueError(f"No list named {target!r}")
     if len(ids) != 1:
@@ -61,8 +63,14 @@ def printable(value):
 def output(rows, data, as_json):
     names = {entry["id"]: entry["name"] for entry in data["lists"]}
     records = [
-        {"priority": "none", "notes": "", "repeat": "none", "alert": "none",
-         **row, "list_name": names.get(row["list"], "")}
+        {
+            "priority": "none",
+            "notes": "",
+            "repeat": "none",
+            "alert": "none",
+            **row,
+            "list_name": names.get(row["list"], ""),
+        }
         for row in rows
     ]
     if as_json:
@@ -72,8 +80,10 @@ def output(rows, data, as_json):
         return
     for row in records:
         status = "✓" if row["done"] else "○"
-        print(f'{row["id"]}  {status}  {row["due"] or "—":16}  '
-              f'{printable(row["title"])}  [{printable(row["list_name"])}]')
+        print(
+            f"{row['id']}  {status}  {row['due'] or '—':16}  "
+            f"{printable(row['title'])}  [{printable(row['list_name'])}]"
+        )
     if not records:
         print("No matching reminders.")
 

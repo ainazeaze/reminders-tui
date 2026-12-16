@@ -1,4 +1,5 @@
 """Operations shared by the shell commands and the interactive UI."""
+
 from typing import Optional, Protocol
 
 from .model import Reminder, Snapshot, schedule_error
@@ -42,7 +43,9 @@ class ReminderService:
         # A successful commit may normalize fields. Never invent the result.
         saved = self.backend.get(identifier) if identifier else None
         if saved is None:
-            raise RuntimeError("Write succeeded but could not be verified. Check Reminders before retrying.")
+            raise RuntimeError(
+                "Write succeeded but could not be verified. Check Reminders before retrying."
+            )
         return saved
 
     def complete(self, identifier: str) -> Reminder:

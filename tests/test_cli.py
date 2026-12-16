@@ -4,13 +4,18 @@ import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
 from reminders_tui.cli import resolve_list
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def demo(*args):
-    return subprocess.run([sys.executable, str(ROOT / "reminders"), "--demo", *args],
-                          text=True, capture_output=True, cwd=ROOT.parent)
+    return subprocess.run(
+        [sys.executable, str(ROOT / "reminders"), "--demo", *args],
+        text=True,
+        capture_output=True,
+        cwd=ROOT.parent,
+    )
 
 
 class QueryTests(unittest.TestCase):
@@ -41,7 +46,9 @@ class QueryTests(unittest.TestCase):
 class WriteTests(unittest.TestCase):
     def test_explicit_and_inferred(self):
         from datetime import date
+
         from reminders_tui.dates import quick_add
+
         today = date(2028, 2, 28)
         for wording, expected in [
             ("tomorrow at 5pm", "2028-02-29 17:00"),
@@ -50,18 +57,19 @@ class WriteTests(unittest.TestCase):
             ("in 2 weeks", "2028-03-13"),
             ("2030-01-01 09:30", "2030-01-01 09:30"),
         ]:
-            self.assertEqual(quick_add("Buy milk "+wording, today=today), ("Buy milk", expected))
+            self.assertEqual(quick_add("Buy milk " + wording, today=today), ("Buy milk", expected))
         self.assertEqual(quick_add("today"), ("today", ""))
         self.assertEqual(quick_add("Plan tomorrow", literal=True), ("Plan tomorrow", ""))
-        self.assertEqual(quick_add("Plan tomorrow", "today", today=today),
-                         ("Plan tomorrow", "2028-02-28"))
+        self.assertEqual(
+            quick_add("Plan tomorrow", "today", today=today), ("Plan tomorrow", "2028-02-28")
+        )
         for bad in ["today at 13pm", "2025-02-29", "next weekish", ""]:
             with self.assertRaises(ValueError):
                 quick_add("Buy milk", bad)
 
     def test_add_and_complete(self):
         result = demo("add", "Buy milk tomorrow at 5pm", "-l", "groceries", "--json")
-        row, = json.loads(result.stdout)
+        (row,) = json.loads(result.stdout)
         self.assertEqual(row["title"], "Buy milk")
         self.assertEqual(row["list_name"], "Groceries")
         self.assertTrue(row["due"].endswith(" 17:00"))
@@ -74,16 +82,27 @@ class BackendQueryTests(unittest.TestCase):
         from contextlib import redirect_stdout
         from io import StringIO
         from unittest.mock import Mock
+
         from reminders_tui import cli
         from reminders_tui.service import ReminderService
+
         backend = Mock()
         backend.catalog.return_value = {"defaultList": "inbox", "lists": []}
         backend.save.return_value = "new-id"
-        backend.get.return_value = {"id":"new-id","list":"inbox","title":"Normalized","done":False,"due":"","revision":"private"}
+        backend.get.return_value = {
+            "id": "new-id",
+            "list": "inbox",
+            "title": "Normalized",
+            "done": False,
+            "due": "",
+            "revision": "private",
+        }
         stdout = StringIO()
         with redirect_stdout(stdout):
-            cli.run(cli.parser().parse_args(["add","Original","--json"]), ReminderService(backend))
-        row, = json.loads(stdout.getvalue())
+            cli.run(
+                cli.parser().parse_args(["add", "Original", "--json"]), ReminderService(backend)
+            )
+        (row,) = json.loads(stdout.getvalue())
         self.assertEqual(row["title"], "Normalized")
         self.assertNotIn("revision", row)
         backend.read.assert_not_called()

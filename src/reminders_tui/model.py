@@ -42,8 +42,13 @@ def priority_name(number):
     return "high" if number < 5 else "medium" if number == 5 else "low"
 
 
-VIEWS = {"all": "All reminders", "today": "Today", "scheduled": "Scheduled",
-         "overdue": "Overdue", "completed": "Completed"}
+VIEWS = {
+    "all": "All reminders",
+    "today": "Today",
+    "scheduled": "Scheduled",
+    "overdue": "Overdue",
+    "completed": "Completed",
+}
 
 
 def daily_progress(data, today):
@@ -82,14 +87,14 @@ def match_rank(title, query):
     starts = [-1] * len(query)
     best = None
     for pos, ch in enumerate(title):
-        for i in range(len(query)-1, -1, -1):
+        for i in range(len(query) - 1, -1, -1):
             if ch != query[i]:
                 continue
-            start = starts[i-1] if i else pos
+            start = starts[i - 1] if i else pos
             if start < 0:
                 continue
             starts[i] = start
-            if i == len(query)-1:
+            if i == len(query) - 1:
                 gaps = pos - start + 1 - len(query)
                 best = gaps if best is None else min(best, gaps)
     return (1, best) if best is not None else None
@@ -117,8 +122,13 @@ def visible(data, view, query, completed):
     return filter_rows(data, view, query, completed, datetime.now())[0]
 
 
-ALERTS = {"none": "Off", "at": "At due time", "15m": "15 min before",
-          "1h": "1 hour before", "1d": "1 day before"}
+ALERTS = {
+    "none": "Off",
+    "at": "At due time",
+    "15m": "15 min before",
+    "1h": "1 hour before",
+    "1d": "1 day before",
+}
 REPEATS = {"none": "Never", "daily": "Daily", "weekly": "Weekly", "monthly": "Monthly"}
 
 

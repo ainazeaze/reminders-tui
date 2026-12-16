@@ -1,11 +1,14 @@
 """Small, deterministic English date grammar for quick add."""
+
 import re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
-DAY = (r"today|tomorrow|\d{4}-\d{2}-\d{2}|in \d+ (?:day|week)s?|"
-       r"next (?:" + "|".join(WEEKDAYS) + ")")
+DAY = (
+    r"today|tomorrow|\d{4}-\d{2}-\d{2}|in \d+ (?:day|week)s?|"
+    r"next (?:" + "|".join(WEEKDAYS) + ")"
+)
 CLOCK = r"noon|midnight|\d{1,2}(?::\d{2})?\s*(?:am|pm)|\d{1,2}:\d{2}"
 SUFFIX = re.compile(rf"(?:^|\s)(?P<day>{DAY})(?:\s+(?:at\s+)?(?P<clock>{CLOCK}))?$", re.I)
 
@@ -24,7 +27,7 @@ def quick_add(text, due=None, literal=False, today=None):
     elif not match or not match.start():
         return title, ""
     else:
-        title = title[:match.start()].rstrip()
+        title = title[: match.start()].rstrip()
 
     today = today or date.today()
     day = match["day"].lower()
@@ -57,7 +60,7 @@ def overdue(due, now):
     if not due:
         return False
     cutoff = now.isoformat(sep=" ", timespec="minutes")
-    return due < cutoff[:len(due)]
+    return due < cutoff[: len(due)]
 
 
 def relative_date(due, now, done=False):
@@ -73,6 +76,7 @@ def relative_date(due, now, done=False):
     else:
         label = due[:10]
     return label + due[10:]
+
 
 def postponed(due, days):
     """Shift by calendar days and keep the original local wall time."""

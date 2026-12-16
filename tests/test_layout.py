@@ -1,7 +1,5 @@
 import curses
-import sys
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 from reminders_tui.layout import wrap
@@ -22,7 +20,7 @@ class Screen:
 
     def addstr(self, y, x, text, attr):
         for i, ch in enumerate(text):
-            self.grid[y][x+i] = ch
+            self.grid[y][x + i] = ch
 
     def text(self):
         return "\n".join("".join(row) for row in self.grid)
@@ -87,7 +85,10 @@ class EditorTests(unittest.TestCase):
             self.app = App(Screen(80, 24), None, None)
 
     def play(self, *keys):
-        with patch("curses.has_colors", return_value=False), patch.object(self.app, "read_key", side_effect=[*keys, "q"]):
+        with (
+            patch("curses.has_colors", return_value=False),
+            patch.object(self.app, "read_key", side_effect=[*keys, "q"]),
+        ):
             self.app.run()
 
     def test_priority_and_clear(self):
@@ -105,6 +106,7 @@ class EditorTests(unittest.TestCase):
 
     def test_postpone_keeps_selection(self):
         from reminders_tui.dates import postponed
+
         self.play("j", "j")
         before = self.app.displayed[2].copy()
         self.play("s", "j", "\n")
@@ -128,20 +130,29 @@ class EditorTests(unittest.TestCase):
 
     def test_postpone_overflow(self):
         from reminders_tui.dates import postponed
+
         with self.assertRaises(ValueError):
             postponed("9999-12-29", 7)
 
     def test_resize_preserves_notes(self):
         from reminders_tui.editors import notes
-        with patch.object(self.app.s, "getmaxyx", side_effect=[(24,80),(24,80),(8,40),(8,40),(24,80)]), patch.object(self.app, "read_key", side_effect=["X", curses.KEY_RESIZE, "\x07"]):
+
+        with (
+            patch.object(
+                self.app.s, "getmaxyx", side_effect=[(24, 80), (24, 80), (8, 40), (8, 40), (24, 80)]
+            ),
+            patch.object(self.app, "read_key", side_effect=["X", curses.KEY_RESIZE, "\x07"]),
+        ):
             self.assertEqual(notes(self.app, "draft"), "draftX")
 
 
 class SyncTests(unittest.TestCase):
     def setUp(self):
-        from unittest.mock import Mock
         from concurrent.futures import Future
+        from unittest.mock import Mock
+
         from reminders_tui.demo import DemoBackend
+
         self.future = Future()
         self.pool = Mock()
         self.pool.submit.return_value = self.future
@@ -183,6 +194,7 @@ class SyncTests(unittest.TestCase):
 
     def test_render_does_not_change_focus_or_selection(self):
         from reminders_tui import layout
+
         self.app.draw()
         before = vars(self.app).copy()
         layout.draw(self.app)
@@ -190,6 +202,7 @@ class SyncTests(unittest.TestCase):
 
     def test_write_conflict_survives_automatic_refresh(self):
         from reminders_tui.service import ConflictError
+
         self.app.save("edit", self.app.displayed[0], done=True)
         self.future.set_exception(ConflictError("Changed elsewhere"))
         self.app.tick()

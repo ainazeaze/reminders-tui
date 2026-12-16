@@ -1,12 +1,13 @@
 """Access Apple Reminders through the public EventKit API."""
+
 from concurrent.futures import Future, TimeoutError
 from datetime import datetime
 from threading import Event
 
-from AppKit import NSColorSpace
 import EventKit as EK
 import Foundation as NS
 import objc
+from AppKit import NSColorSpace
 
 from .model import PRIORITIES, Reminder, ReminderList, Snapshot, priority_name, schedule_error
 from .service import check_current
@@ -54,9 +55,11 @@ def list_color(calendar):
 
 
 OFFSETS = {"at": 0, "15m": -900, "1h": -3600, "1d": -86400}
-FREQUENCIES = {"daily": EK.EKRecurrenceFrequencyDaily,
-               "weekly": EK.EKRecurrenceFrequencyWeekly,
-               "monthly": EK.EKRecurrenceFrequencyMonthly}
+FREQUENCIES = {
+    "daily": EK.EKRecurrenceFrequencyDaily,
+    "weekly": EK.EKRecurrenceFrequencyWeekly,
+    "monthly": EK.EKRecurrenceFrequencyMonthly,
+}
 
 
 def alert_name(item):
@@ -74,9 +77,17 @@ def repeat_name(item):
     if not rules:
         return "none"
     rule = rules[0]
-    if (len(rules) > 1 or rule.interval() != 1 or rule.recurrenceEnd()
-            or rule.daysOfTheWeek() or rule.daysOfTheMonth() or rule.monthsOfTheYear()
-            or rule.daysOfTheYear() or rule.weeksOfTheYear() or rule.setPositions()):
+    if (
+        len(rules) > 1
+        or rule.interval() != 1
+        or rule.recurrenceEnd()
+        or rule.daysOfTheWeek()
+        or rule.daysOfTheMonth()
+        or rule.monthsOfTheYear()
+        or rule.daysOfTheYear()
+        or rule.weeksOfTheYear()
+        or rule.setPositions()
+    ):
         return "custom"
     return next((k for k, v in FREQUENCIES.items() if v == rule.frequency()), "custom")
 
@@ -108,13 +119,18 @@ def update_schedule(item, fields):
         key = fields["alert"]
         if key != "none" and not item.startDateComponents():
             item.setStartDateComponents_(item.dueDateComponents())
-        item.setAlarms_([] if key == "none" else [EK.EKAlarm.alarmWithRelativeOffset_(OFFSETS[key])])
+        item.setAlarms_(
+            [] if key == "none" else [EK.EKAlarm.alarmWithRelativeOffset_(OFFSETS[key])]
+        )
     if "repeat" in fields:
         key = fields["repeat"]
         rules = []
         if key != "none":
-            rules.append(EK.EKRecurrenceRule.alloc().initRecurrenceWithFrequency_interval_end_(
-                FREQUENCIES[key], 1, None))
+            rules.append(
+                EK.EKRecurrenceRule.alloc().initRecurrenceWithFrequency_interval_end_(
+                    FREQUENCIES[key], 1, None
+                )
+            )
         item.setRecurrenceRules_(rules)
 
 
@@ -122,15 +138,19 @@ def as_row(item):
     due = item.dueDateComponents()
     zone = due.timeZone() if due else None
     modified = item.lastModifiedDate()
-    return Reminder(id=str(item.calendarItemIdentifier()),
-                timezone=str(zone.name()) if zone else "",
-                revision=str(modified.timeIntervalSince1970()) if modified else "",
-                list=str(item.calendar().calendarIdentifier()),
-                alert=alert_name(item), repeat=repeat_name(item),
-                priority=priority_name(item.priority()),
-                notes=str(item.notes() or ""),
-                title=str(item.title() or ""), done=bool(item.isCompleted()),
-                due=format_due(due))
+    return Reminder(
+        id=str(item.calendarItemIdentifier()),
+        timezone=str(zone.name()) if zone else "",
+        revision=str(modified.timeIntervalSince1970()) if modified else "",
+        list=str(item.calendar().calendarIdentifier()),
+        alert=alert_name(item),
+        repeat=repeat_name(item),
+        priority=priority_name(item.priority()),
+        notes=str(item.notes() or ""),
+        title=str(item.title() or ""),
+        done=bool(item.isCompleted()),
+        due=format_due(due),
+    )
 
 
 class Reminders:
@@ -139,8 +159,11 @@ class Reminders:
         self.changed = Event()
         self.center = NS.NSNotificationCenter.defaultCenter()
         self.observer = self.center.addObserverForName_object_queue_usingBlock_(
-            EK.EKEventStoreChangedNotification, self.store, None,
-            lambda notification: self.changed.set())
+            EK.EKEventStoreChangedNotification,
+            self.store,
+            None,
+            lambda notification: self.changed.set(),
+        )
 
     def close(self):
         self.center.removeObserver_(self.observer)
@@ -148,7 +171,9 @@ class Reminders:
     def poll(self):
         # EventKit posts on the main run loop, which curses doesn't drive.
         with objc.autorelease_pool():
-            NS.NSRunLoop.currentRunLoop().runUntilDate_(NS.NSDate.dateWithTimeIntervalSinceNow_(0.001))
+            NS.NSRunLoop.currentRunLoop().runUntilDate_(
+                NS.NSDate.dateWithTimeIntervalSinceNow_(0.001)
+            )
         if self.changed.is_set():
             self.changed.clear()
             return True
@@ -179,12 +204,18 @@ class Reminders:
         with objc.autorelease_pool():
             self.authorize()
             calendars = self.store.calendarsForEntityType_(REMINDER)
-            lists = [ReminderList(id=str(cal.calendarIdentifier()), name=str(cal.title()),
-                          color=list_color(cal))
-                     for cal in calendars]
+            lists = [
+                ReminderList(
+                    id=str(cal.calendarIdentifier()), name=str(cal.title()), color=list_color(cal)
+                )
+                for cal in calendars
+            ]
             default = self.store.defaultCalendarForNewReminders()
-            return Snapshot(lists=lists, items=[],
-                            defaultList=str(default.calendarIdentifier()) if default else None)
+            return Snapshot(
+                lists=lists,
+                items=[],
+                defaultList=str(default.calendarIdentifier()) if default else None,
+            )
 
     def get(self, identifier):
         with objc.autorelease_pool():
@@ -205,10 +236,15 @@ class Reminders:
             if completed:
                 predicate = self.store.predicateForRemindersInCalendars_(calendars)
             else:
-                predicate = self.store.predicateForIncompleteRemindersWithDueDateStarting_ending_calendars_(
-                    None, None, calendars)
+                predicate = (
+                    self.store.predicateForIncompleteRemindersWithDueDateStarting_ending_calendars_(
+                        None, None, calendars
+                    )
+                )
             result = Future()
-            token = self.store.fetchRemindersMatchingPredicate_completion_(predicate, result.set_result)
+            token = self.store.fetchRemindersMatchingPredicate_completion_(
+                predicate, result.set_result
+            )
             try:
                 items = result.result(timeout=30)
             except TimeoutError:

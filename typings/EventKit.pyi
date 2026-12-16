@@ -1,4 +1,5 @@
 """Subset of the runtime-generated PyObjC module used by the app."""
+
 from typing import Any
 
 EKEntityTypeReminder: int

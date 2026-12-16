@@ -1,11 +1,9 @@
 import curses
-import sys
 import unittest
 from datetime import date, timedelta
-from pathlib import Path
 
 from reminders_tui.dates import parse_due, relative_date
-from reminders_tui.demo import sample, DemoBackend
+from reminders_tui.demo import DemoBackend, sample
 from reminders_tui.model import visible
 from reminders_tui.ui import App
 
@@ -15,7 +13,7 @@ class ReminderTests(unittest.TestCase):
         parse = parse_due
         self.assertEqual(parse(""), "")
         self.assertEqual(parse("today"), str(date.today()))
-        self.assertEqual(parse("Tomorrow 8:30"), f"{date.today()+timedelta(days=1)} 08:30")
+        self.assertEqual(parse("Tomorrow 8:30"), f"{date.today() + timedelta(days=1)} 08:30")
         self.assertEqual(parse("2030-01-03"), "2030-01-03")
         for value in ("2026-02-29", "today 25:00", "yesterday"):
             with self.assertRaises(ValueError):
@@ -23,8 +21,10 @@ class ReminderTests(unittest.TestCase):
 
     def test_views(self):
         data = sample()
+
         def ids(view, query="", completed=False):
             return [r["id"] for r in visible(data, view, query, completed)]
+
         self.assertEqual(ids("today"), ["0", "2", "1"])
         self.assertEqual(ids("scheduled"), ["0", "2", "1", "3", "4"])
         self.assertEqual(ids("Studio", "PRINTS"), ["1"])
@@ -33,6 +33,7 @@ class ReminderTests(unittest.TestCase):
 
     def test_demo_writes(self):
         from reminders_tui.service import ReminderService
+
         service = ReminderService(DemoBackend())
         row = service.save("add", None, title="Café", list="Personal", due="")
         assert row is not None
@@ -92,11 +93,23 @@ class EventKitTests(unittest.TestCase):
 class SmartViewTests(unittest.TestCase):
     def test_deadlines_and_progress(self):
         from datetime import datetime
+
         from reminders_tui.model import daily_progress, filter_rows
+
         now = datetime(2026, 12, 15, 13, 30)
         data = sample()
-        for row, due in zip(data["items"], ["2026-12-13", "2026-12-15 13:29",
-                "2026-12-15", "2026-12-16", "2026-12-15 13:31", "", "2026-12-15"]):
+        for row, due in zip(
+            data["items"],
+            [
+                "2026-12-13",
+                "2026-12-15 13:29",
+                "2026-12-15",
+                "2026-12-16",
+                "2026-12-15 13:31",
+                "",
+                "2026-12-15",
+            ],
+        ):
             row["due"] = due
         rows, counts = filter_rows(data, "overdue", "", True, now)
         self.assertEqual([r["id"] for r in rows], ["0", "1"])
@@ -110,6 +123,7 @@ class SmartViewTests(unittest.TestCase):
 class ScheduleTests(unittest.TestCase):
     def test_native_custom_settings_are_preserved(self):
         from unittest.mock import Mock
+
         try:
             from reminders_tui.macos import update_schedule
         except ModuleNotFoundError:
@@ -127,6 +141,7 @@ class ScheduleTests(unittest.TestCase):
 
     def test_repeat_requires_date(self):
         from reminders_tui.model import schedule_error
+
         self.assertTrue(schedule_error({}, {"repeat": "weekly"}))
         self.assertFalse(schedule_error({"due": "2030-03-01"}, {"repeat": "daily"}))
         self.assertTrue(schedule_error({"repeat": "monthly"}, {"due": ""}))
@@ -144,5 +159,6 @@ class FuzzySearchTests(unittest.TestCase):
 
     def test_best_subsequence(self):
         from reminders_tui.model import match_rank
+
         self.assertLess(match_rank("a-----a-b", "ab"), match_rank("a--b", "ab"))
         self.assertIsNone(match_rank("a", "aa"))

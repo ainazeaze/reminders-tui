@@ -1,13 +1,13 @@
 import curses as c
 import time
 from datetime import datetime
-from . import editors, layout, keys, theme
-from .theme import MIN_WIDTH, MIN_HEIGHT, POLL_MS, ESCAPE_MS, ACCENT, WARNING
-from .dates import parse_due, postponed
-from .service import ReminderService
-from .demo import DemoBackend
 
-from .model import (ALERTS, PRIORITIES, REPEATS, VIEWS, Snapshot, filter_rows, daily_progress)
+from . import editors, keys, layout, theme
+from .dates import parse_due, postponed
+from .demo import DemoBackend
+from .model import ALERTS, PRIORITIES, REPEATS, VIEWS, Snapshot, daily_progress, filter_rows
+from .service import ReminderService
+from .theme import ACCENT, ESCAPE_MS, MIN_HEIGHT, MIN_WIDTH, POLL_MS, WARNING
 
 
 class App:
@@ -16,7 +16,9 @@ class App:
             backend = DemoBackend()
         self.service = ReminderService(backend)
         self.s, self.backend, self.pool = screen, backend, pool
-        self.data: Snapshot = backend.read() if pool is None else Snapshot(items=[], lists=[], defaultList=None)
+        self.data: Snapshot = (
+            backend.read() if pool is None else Snapshot(items=[], lists=[], defaultList=None)
+        )
         self.index, self.view, self.query = 0, "all", ""
         self.completed = False
         self.sidebar = False
@@ -47,23 +49,23 @@ class App:
         key = (self.view, self.query, self.completed, self.now.replace(second=0, microsecond=0))
         if self.cache_key != key:
             self.displayed, self.counts = filter_rows(
-                self.data, self.view, self.query, self.completed, self.now)
+                self.data, self.view, self.query, self.completed, self.now
+            )
             self.cache_key = key
         if self.progress_key != self.now.date():
             self.progress = daily_progress(self.data, self.now.date())
             self.progress_key = self.now.date()
-        self.index = min(max(self.index, 0), max(0, len(self.displayed)-1))
+        self.index = min(max(self.index, 0), max(0, len(self.displayed) - 1))
         if self.sidebar or not self.displayed:
             self.expanded = False
         if self.expanded and self.w >= MIN_WIDTH and self.h >= MIN_HEIGHT:
-            lines = layout.detail_lines(self.displayed[self.index], self.views(), {}, self.w-1)
-            self.scroll = min(self.scroll, max(0, len(lines)-self.h+6))
+            lines = layout.detail_lines(self.displayed[self.index], self.views(), {}, self.w - 1)
+            self.scroll = min(self.scroll, max(0, len(lines) - self.h + 6))
         else:
             self.scroll = 0
 
     def views(self):
-        return {**VIEWS,
-                **{x["id"]:x["name"] for x in self.data["lists"]}}
+        return {**VIEWS, **{x["id"]: x["name"] for x in self.data["lists"]}}
 
     def read_key(self):
         key = self.s.get_wch()
@@ -74,8 +76,13 @@ class App:
         try:
             prefix = self.s.get_wch()
             if prefix in ("[", "O"):
-                return {"A": c.KEY_UP, "B": c.KEY_DOWN, "C": c.KEY_RIGHT,
-                        "D": c.KEY_LEFT, "Z": c.KEY_BTAB}.get(self.s.get_wch(), "")
+                return {
+                    "A": c.KEY_UP,
+                    "B": c.KEY_DOWN,
+                    "C": c.KEY_RIGHT,
+                    "D": c.KEY_LEFT,
+                    "Z": c.KEY_BTAB,
+                }.get(self.s.get_wch(), "")
             c.unget_wch(prefix)
         except c.error:
             pass
@@ -114,7 +121,9 @@ class App:
         if self.view not in self.views():
             self.view = "all"
         self.prepare_view()
-        self.index = next((i for i, row in enumerate(self.displayed) if row["id"] == key), self.index)
+        self.index = next(
+            (i for i, row in enumerate(self.displayed) if row["id"] == key), self.index
+        )
         if self.pool:
             self.status = "Synced " + time.strftime("%H:%M:%S")
         self.error = ""
@@ -158,7 +167,7 @@ class App:
         self.apply_snapshot(snapshot)
 
     def line(self, y, x, text, color=0, attr=0, width=None):
-        size = min(self.w-x-1, width if width is not None else self.w)
+        size = min(self.w - x - 1, width if width is not None else self.w)
         if size <= 0 or y < 0 or y >= self.h:
             return
         try:
@@ -171,15 +180,15 @@ class App:
         self.h, self.w = self.s.getmaxyx()
         h, w = self.h, self.w
         if w < MIN_WIDTH or h < MIN_HEIGHT:
-            self.line(0,0,"Resize to 48 × 12 or larger · q quits",WARNING)
+            self.line(0, 0, "Resize to 48 × 12 or larger · q quits", WARNING)
             return
         self.prepare_view()
         layout.draw(self)
         if self.help:
             self.s.erase()
             shortcuts = keys.help_lines()
-            for i,t in enumerate(shortcuts):
-                self.line(i+1,2,t,ACCENT if i==0 else 0)
+            for i, t in enumerate(shortcuts):
+                self.line(i + 1, 2, t, ACCENT if i == 0 else 0)
 
     def search(self):
         previous = self.query, self.index, self.sidebar
@@ -210,35 +219,44 @@ class App:
             if preview:
                 self.query = value
             self.draw()
-            if not self.editor_ready(): return None
-            for y in range(self.h-3,self.h):
-                self.s.move(y,0)
+            if not self.editor_ready():
+                return None
+            for y in range(self.h - 3, self.h):
+                self.s.move(y, 0)
                 self.s.clrtoeol()
-            self.line(self.h-3,2,label,ACCENT,c.A_BOLD)
+            self.line(self.h - 3, 2, label, ACCENT, c.A_BOLD)
             left = value[:pos][::-1]
-            prefix = layout.clip(left,max(0,self.w-7))[::-1]
-            self.line(self.h-2,2,prefix)
-            y,x = self.s.getyx()
-            self.line(y,x,value[pos:pos+1] or " ",0,c.A_REVERSE)
-            self.line(y,self.s.getyx()[1],value[pos+1:])
-            self.line(self.h-1,2,"Enter accept   Esc cancel   Ctrl-U clear",0,c.A_DIM)
+            prefix = layout.clip(left, max(0, self.w - 7))[::-1]
+            self.line(self.h - 2, 2, prefix)
+            y, x = self.s.getyx()
+            self.line(y, x, value[pos : pos + 1] or " ", 0, c.A_REVERSE)
+            self.line(y, self.s.getyx()[1], value[pos + 1 :])
+            self.line(self.h - 1, 2, "Enter accept   Esc cancel   Ctrl-U clear", 0, c.A_DIM)
             try:
                 k = self.read_key()
             except c.error:
                 continue
-            if k == "\x1b": return None
-            if k in ("\n","\r",c.KEY_ENTER): return value
-            if k in (c.KEY_BACKSPACE,"\x7f","\b") and pos:
-                value = value[:pos-1]+value[pos:]
+            if k == "\x1b":
+                return None
+            if k in ("\n", "\r", c.KEY_ENTER):
+                return value
+            if k in (c.KEY_BACKSPACE, "\x7f", "\b") and pos:
+                value = value[: pos - 1] + value[pos:]
                 pos -= 1
-            elif k == c.KEY_DC: value = value[:pos]+value[pos+1:]
-            elif k == c.KEY_LEFT: pos = max(0,pos-1)
-            elif k == c.KEY_RIGHT: pos = min(len(value),pos+1)
-            elif k in (c.KEY_HOME,"\x01"): pos = 0
-            elif k in (c.KEY_END,"\x05"): pos = len(value)
-            elif k == "\x15": value,pos = "",0
-            elif isinstance(k,str) and k.isprintable():
-                value = value[:pos]+k+value[pos:]
+            elif k == c.KEY_DC:
+                value = value[:pos] + value[pos + 1 :]
+            elif k == c.KEY_LEFT:
+                pos = max(0, pos - 1)
+            elif k == c.KEY_RIGHT:
+                pos = min(len(value), pos + 1)
+            elif k in (c.KEY_HOME, "\x01"):
+                pos = 0
+            elif k in (c.KEY_END, "\x05"):
+                pos = len(value)
+            elif k == "\x15":
+                value, pos = "", 0
+            elif isinstance(k, str) and k.isprintable():
+                value = value[:pos] + k + value[pos:]
                 pos += 1
 
     def edit(self, row):
@@ -249,13 +267,15 @@ class App:
             self.error = "Create a list in Reminders first"
             return
         old = row or {}
-        title = self.ask("Title  ·  "+self.views()[lid],old.get("title",""))
-        if not title or not title.strip(): return
-        due = old.get("due","today" if self.view in ("today", "scheduled") else "")
+        title = self.ask("Title  ·  " + self.views()[lid], old.get("title", ""))
+        if not title or not title.strip():
+            return
+        due = old.get("due", "today" if self.view in ("today", "scheduled") else "")
         label = "Due · " + (old.get("timezone") or "YYYY-MM-DD or today [HH:MM]")
         while True:
-            due = self.ask(label,due)
-            if due is None: return
+            due = self.ask(label, due)
+            if due is None:
+                return
             try:
                 due = parse_due(due)
             except ValueError:
@@ -263,10 +283,11 @@ class App:
                 continue
             break
         if row:
-            changes = {k:v for k,v in dict(title=title,due=due).items() if v!=row[k]}
-            if changes: self.save("edit", row, **changes)
+            changes = {k: v for k, v in dict(title=title, due=due).items() if v != row[k]}
+            if changes:
+                self.save("edit", row, **changes)
         else:
-            self.save("add",None,title=title,due=due,list=lid)
+            self.save("add", None, title=title, due=due, list=lid)
 
     def run(self):
         self.refresh()
@@ -307,7 +328,7 @@ class App:
             if action == "down":
                 self.scroll += 1
             elif action == "up":
-                self.scroll = max(0, self.scroll-1)
+                self.scroll = max(0, self.scroll - 1)
             elif action in ("details", "clear"):
                 self.expanded = False
         elif action == "clear":
@@ -339,15 +360,17 @@ class App:
             if not options:
                 self.error = "Date exceeds the supported range"
                 return
-            days = editors.choose(self, "Postpone", {
-                k: ("One day" if k == 1 else "One week") + " · " + v
-                for k, v in options.items()
-            })
+            days = editors.choose(
+                self,
+                "Postpone",
+                {k: ("One day" if k == 1 else "One week") + " · " + v for k, v in options.items()},
+            )
             if days:
                 self.save("edit", row, due=options[days])
         elif action in ("alert", "repeat", "priority"):
             choices = {
-                "alert": ALERTS, "repeat": REPEATS,
+                "alert": ALERTS,
+                "repeat": REPEATS,
                 "priority": {name: name.title() for name in PRIORITIES},
             }[action]
             current = row.get(action, "none")
@@ -365,5 +388,5 @@ class App:
             self.edit(row)
         elif action == "toggle":
             self.save("edit", row, done=not row["done"])
-        elif action == "delete" and self.ask("Type yes to delete · "+row["title"])=="yes":
+        elif action == "delete" and self.ask("Type yes to delete · " + row["title"]) == "yes":
             self.save("delete", row)

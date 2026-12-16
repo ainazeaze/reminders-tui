@@ -1,4 +1,5 @@
 """A terminal view of Apple Reminders."""
+
 from concurrent.futures import ThreadPoolExecutor
 
 from . import cli
@@ -12,16 +13,20 @@ def main():
     try:
         if args.demo:
             from .demo import DemoBackend
+
             backend = DemoBackend()
         else:
             from .macos import Reminders
+
             backend = Reminders()
         if args.command:
             cli.run(args, ReminderService(backend))
             return
         import curses as c
-        from .ui import App
+
         from .theme import ESCAPE_MS
+        from .ui import App
+
         c.set_escdelay(ESCAPE_MS)
         with ThreadPoolExecutor(max_workers=1) as pool:
             c.wrapper(lambda screen: App(screen, backend, None if args.demo else pool).run())
