@@ -1,11 +1,11 @@
 """Non-interactive commands. Keep stdout usable in pipelines."""
 import argparse
 import json
-from uuid import uuid4
+from .service import ReminderService
 
 from .dates import quick_add
 
-from .model import sample, visible
+from .model import visible
 
 
 def parser():
@@ -66,6 +66,8 @@ def output(rows, data, as_json):
         for row in rows
     ]
     if as_json:
+        for record in records:
+            record.pop("revision", None)
         print(json.dumps(records, ensure_ascii=False))
         return
     for row in records:
@@ -76,30 +78,24 @@ def output(rows, data, as_json):
         print("No matching reminders.")
 
 
-def run(args, backend):
-    data = backend.read() if backend else sample()
+def run(args, service: ReminderService):
+    backend = service.backend
     if args.command == "add":
         title, due = quick_add(args.title, args.due, args.literal)
+        data = backend.catalog()
         lid = resolve_list(data, args.target)
-        if not lid:
-            raise ValueError("No default list available. Choose a list with -l.")
-        fields = dict(title=title, due=due, list=lid)
-        rid = backend.save("add", **fields) if backend else str(uuid4())
-        output([dict(id=rid, done=False, **fields)], data, args.json)
+        row = service.save("add", None, title=title, due=due, list=lid)
+        output([row], data, args.json)
         return
     if args.command == "done":
-        row = next((r for r in data["items"] if r["id"] == args.id), None)
-        if row is None:
-            raise ValueError("Unknown ID. Use the full ID printed by reminders list.")
-        if backend and not row["done"]:
-            backend.save("edit", list=row["list"], id=row["id"], done=True)
-        output([dict(row, done=True)], data, args.json)
+        data = backend.catalog()
+        output([service.complete(args.id)], data, args.json)
         return
     view = args.command if args.command in ("today", "overdue") else "all"
-    rows = visible(data, view, "", getattr(args, "all", False))
-    if args.target is not None:
-        lid = resolve_list(data, args.target)
-        rows = [r for r in rows if r["list"] == lid]
+    lid = resolve_list(backend.catalog(), args.target) if args.target is not None else None
+    completed = getattr(args, "all", False)
+    data = backend.read(completed, lid)
+    rows = visible(data, view, "", completed)
     if args.command == "search":
         query = args.query.casefold()
         rows = [r for r in rows if query in r["title"].casefold()]

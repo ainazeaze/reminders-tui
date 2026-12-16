@@ -4,9 +4,9 @@ import unittest
 from datetime import date, timedelta
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from reminders_tui.dates import parse_due, relative_date
-from reminders_tui.model import sample, visible
+from reminders_tui.demo import sample, DemoBackend
+from reminders_tui.model import visible
 from reminders_tui.ui import App
 
 
@@ -32,16 +32,14 @@ class ReminderTests(unittest.TestCase):
         self.assertEqual(ids("all", completed=True)[-1], "6")
 
     def test_demo_writes(self):
-        ui = App.__new__(App)
-        ui.data = sample()
-        ui.demo = True
-        ui.view, ui.query, ui.completed, ui.index = "all", "", False, 0
-        ui.save("add", None, title="Café", list="Personal", due="")
-        row = ui.data["items"][-1]
-        ui.save("edit", row, done=True)
-        self.assertTrue(row["done"])
-        ui.save("delete", row)
-        self.assertNotIn(row, ui.data["items"])
+        from reminders_tui.service import ReminderService
+        service = ReminderService(DemoBackend())
+        row = service.save("add", None, title="Café", list="Personal", due="")
+        assert row is not None
+        saved = service.complete(row["id"])
+        self.assertTrue(saved["done"])
+        service.save("delete", saved)
+        self.assertIsNone(service.backend.get(saved["id"]))
 
 
 class NavigationTests(unittest.TestCase):

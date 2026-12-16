@@ -2,21 +2,24 @@ import curses as c
 import time
 from . import editors, layout
 from .dates import parse_due, postponed
-from uuid import uuid4
+from .service import ReminderService
+from .demo import DemoBackend
 
-from .model import (ALERTS, PRIORITIES, REPEATS, VIEWS, Snapshot, sample, schedule_error, visible)
+from .model import (ALERTS, PRIORITIES, REPEATS, VIEWS, Snapshot, visible)
 
 
 class App:
     def __init__(self, screen, backend, pool):
-        self.demo = backend is None
+        if backend is None:
+            backend = DemoBackend()
+        self.service = ReminderService(backend)
         self.s, self.backend, self.pool = screen, backend, pool
-        self.data: Snapshot = sample() if self.demo else dict(items=[], lists=[], defaultList=None)
+        self.data: Snapshot = backend.read() if pool is None else Snapshot(items=[], lists=[], defaultList=None)
         self.index, self.view, self.query = 0, "all", ""
         self.completed = False
         self.sidebar = False
         self.job = None
-        self.status = "Demo · changes stay in memory" if self.demo else ""
+        self.status = "Demo · changes stay in memory" if pool is None else ""
         self.error = ""
         self.help = False
         self.expanded = False
@@ -77,50 +80,38 @@ class App:
         return True
 
     def refresh(self):
-        if not self.demo and not self.job:
-            self.backend.changed.clear()
+        if self.pool and not self.job:
             self.job = self.pool.submit(self.backend.read)
+
+    def apply_snapshot(self, snapshot):
+        key = self.displayed[self.index]["id"] if self.index < len(self.displayed) else None
+        self.data = snapshot
+        if self.view not in self.views():
+            self.view = "all"
+        self.index = next((i for i, row in enumerate(self.rows()) if row["id"] == key), self.index)
+        if self.pool:
+            self.status = "Synced " + time.strftime("%H:%M:%S")
+        self.error = ""
 
     def tick(self):
         if self.job and self.job.done():
-            rows = self.displayed
-            key = rows[self.index]["id"] if self.index < len(rows) else None
+            job, self.job = self.job, None
             try:
-                self.data = self.job.result()
-                if self.view not in self.views():
-                    self.view = "all"
-                self.index = next((i for i,r in enumerate(self.rows()) if r["id"] == key), self.index)
-                self.status = "Synced " + time.strftime("%H:%M:%S")
-                self.error = ""
-            except Exception as exc:
+                self.apply_snapshot(job.result())
+            except (ValueError, RuntimeError, PermissionError) as exc:
                 self.error = str(exc)
-            self.job = None
-        if self.backend and self.backend.poll():
+        if not self.job and self.backend.poll():
             self.refresh()
 
     def save(self, action, row, **fields):
-        self.error = schedule_error(row or {}, fields)
-        if self.error:
-            return
-        if self.demo:
-            if action == "delete":
-                self.data["items"].remove(row)
-            elif action == "add":
-                self.data["items"].append(dict(id=str(uuid4()), done=False, **fields))
-            else:
-                row.update(fields)
-                self.index = next((i for i, item in enumerate(self.rows()) if item is row), self.index)
-            return
-        self.line(self.h-2, 2, "Saving…", 3, c.A_BOLD)
-        self.s.refresh()
         try:
-            if row:
-                fields.update(id=row["id"], list=row["list"])
-            self.backend.save(action, **fields)
-        except Exception as exc:
-            self.error = "Check Reminders · " + str(exc)
-            return
-        self.refresh()
+            self.service.save(action, row, **fields)
+            if self.pool:
+                self.refresh()
+            else:
+                self.apply_snapshot(self.backend.read())
+        except (ValueError, RuntimeError, PermissionError) as exc:
+            self.error = str(exc)
 
     def line(self, y, x, text, color=0, attr=0, width=None):
         size = min(self.w-x-1, width if width is not None else self.w)
@@ -282,7 +273,7 @@ class App:
             elif k == "/":
                 self.search()
             elif self.job: continue
-            elif self.error and k == "r" and self.demo: self.error = ""
+            elif self.error and k == "r" and self.pool is None: self.error = ""
             elif k == "r": self.refresh()
             elif k == "c" and self.view not in ("completed", "overdue"):
                 self.completed = not self.completed

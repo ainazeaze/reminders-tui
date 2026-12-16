@@ -4,7 +4,6 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from reminders_tui.layout import palette_index, wrap
 from reminders_tui.ui import App
 
@@ -123,6 +122,7 @@ class EditorTests(unittest.TestCase):
         self.app.save("edit", row, due="")
         self.assertTrue(row["due"])
         self.play("b", "k", "k", "\n", "t", "k", "k", "\n")
+        row = self.app.displayed[2]
         self.assertEqual((row["alert"], row["repeat"]), ("none", "none"))
 
     def test_postpone_overflow(self):

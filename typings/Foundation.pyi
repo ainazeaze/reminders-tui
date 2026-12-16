@@ -23,3 +23,7 @@ class NSRunLoop:
 class NSDate:
     @classmethod
     def dateWithTimeIntervalSinceNow_(cls, seconds: float) -> Any: ...
+
+class NSTimeZone:
+    @classmethod
+    def timeZoneWithName_(cls, name: str) -> "NSTimeZone": ...

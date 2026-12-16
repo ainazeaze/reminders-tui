@@ -1,9 +1,8 @@
 """A terminal view of Apple Reminders."""
-import curses as c
 from concurrent.futures import ThreadPoolExecutor
 
 from . import cli
-from .ui import App
+from .service import ReminderService
 
 
 def main():
@@ -11,15 +10,20 @@ def main():
     args = parser.parse_args()
     backend = None
     try:
-        if not args.demo:
+        if args.demo:
+            from .demo import DemoBackend
+            backend = DemoBackend()
+        else:
             from .macos import Reminders
             backend = Reminders()
         if args.command:
-            cli.run(args, backend)
+            cli.run(args, ReminderService(backend))
             return
+        import curses as c
+        from .ui import App
         c.set_escdelay(30)
         with ThreadPoolExecutor(max_workers=1) as pool:
-            c.wrapper(lambda screen: App(screen, backend, pool).run())
+            c.wrapper(lambda screen: App(screen, backend, None if args.demo else pool).run())
     except KeyboardInterrupt:
         raise SystemExit(130) from None
     except ImportError as exc:

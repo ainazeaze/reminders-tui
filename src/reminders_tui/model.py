@@ -1,32 +1,36 @@
-from datetime import date, datetime, timedelta
-from typing import Optional, TypedDict, Union
-
+from datetime import datetime
+from typing import Optional, TypedDict
 
 from .dates import overdue
 
 
+class ReminderList(TypedDict):
+    id: str
+    name: str
+    color: str
+
+
+class Metadata(TypedDict, total=False):
+    priority: str
+    notes: str
+    alert: str
+    repeat: str
+    revision: str
+    timezone: str
+
+
+class Reminder(Metadata):
+    id: str
+    list: str
+    title: str
+    due: str
+    done: bool
+
+
 class Snapshot(TypedDict):
-    items: list[dict[str, Union[str, bool]]]
-    lists: list[dict[str, str]]
+    items: list[Reminder]
+    lists: list[ReminderList]
     defaultList: Optional[str]
-
-
-def sample() -> Snapshot:
-    lists = [dict(id=name, name=name, color=color) for name, color in
-             (("Personal", "ff9500"), ("Studio", "af52de"), ("Groceries", "34c759"))]
-    items = []
-    for i, (title, offset, clock, group) in enumerate([
-        ("Return library books", -1, "", 0), ("Review the new prints", 0, " 14:30", 1),
-        ("Pick up coffee beans", 0, "", 2), ("Book train tickets", 1, "", 0),
-        ("Send the final layouts", 4, " 11:00", 1), ("Fresh basil", None, "", 2),
-        ("Water the plants", 0, "", 0)]):
-        due = str(date.today() + timedelta(days=offset)) + clock if offset is not None else ""
-        items.append(dict(id=str(i), list=lists[group]["id"], title=title,
-                          due=due, done=i == 6))
-    items[1]["priority"] = "high"
-    items[0]["notes"] = "Bring the architecture books back to the central branch."
-    items[1]["notes"] = "Check the paper stock and compare the two color proofs."
-    return dict(lists=lists, items=items, defaultList="Personal")
 
 
 PRIORITIES = {"none": 0, "low": 9, "medium": 5, "high": 1}

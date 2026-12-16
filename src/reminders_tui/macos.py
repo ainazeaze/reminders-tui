@@ -8,12 +8,13 @@ import EventKit as EK
 import Foundation as NS
 import objc
 
-from .model import PRIORITIES, priority_name, schedule_error
+from .model import PRIORITIES, Reminder, ReminderList, Snapshot, priority_name, schedule_error
+from .service import check_current
 
 REMINDER = EK.EKEntityTypeReminder
 
 
-def components(value):
+def components(value, original=None):
     if not value:
         return None
     date = datetime.fromisoformat(value)
@@ -23,6 +24,8 @@ def components(value):
     parts.setMonth_(date.month)
     parts.setDay_(date.day)
     if " " in value:
+        if original is not None and original.timeZone() is not None:
+            parts.setTimeZone_(original.timeZone())
         parts.setHour_(date.hour)
         parts.setMinute_(date.minute)
         parts.setSecond_(0)
@@ -81,7 +84,8 @@ def repeat_name(item):
 def update_schedule(item, fields):
     if not {"due", "alert", "repeat"}.intersection(fields):
         return
-    old_due = format_due(item.dueDateComponents())
+    original = item.dueDateComponents()
+    old_due = format_due(original)
     start = format_due(item.startDateComponents())
     current = dict(due=old_due, alert=alert_name(item), repeat=repeat_name(item))
     for field in ("alert", "repeat"):
@@ -93,7 +97,7 @@ def update_schedule(item, fields):
     if fields.get("alert", "none") != "none" and start and start != old_due:
         raise ValueError("This reminder has a separate start date. Edit alerts in Reminders.")
     if "due" in fields:
-        due = components(fields["due"])
+        due = components(fields["due"], original)
         # Relative alarms use the start, which doesn't follow edits to due.
         if not start or start == old_due:
             item.setStartDateComponents_(due)
@@ -113,13 +117,18 @@ def update_schedule(item, fields):
 
 
 def as_row(item):
-    return dict(id=str(item.calendarItemIdentifier()),
+    due = item.dueDateComponents()
+    zone = due.timeZone() if due else None
+    modified = item.lastModifiedDate()
+    return Reminder(id=str(item.calendarItemIdentifier()),
+                timezone=str(zone.name()) if zone else "",
+                revision=str(modified.timeIntervalSince1970()) if modified else "",
                 list=str(item.calendar().calendarIdentifier()),
                 alert=alert_name(item), repeat=repeat_name(item),
                 priority=priority_name(item.priority()),
                 notes=str(item.notes() or ""),
                 title=str(item.title() or ""), done=bool(item.isCompleted()),
-                due=format_due(item.dueDateComponents()))
+                due=format_due(due))
 
 
 class Reminders:
@@ -138,7 +147,10 @@ class Reminders:
         # EventKit posts on the main run loop, which curses doesn't drive.
         with objc.autorelease_pool():
             NS.NSRunLoop.currentRunLoop().runUntilDate_(NS.NSDate.dateWithTimeIntervalSinceNow_(0.001))
-        return self.changed.is_set()
+        if self.changed.is_set():
+            self.changed.clear()
+            return True
+        return False
 
     def authorize(self):
         status = EK.EKEventStore.authorizationStatusForEntityType_(REMINDER)
@@ -161,16 +173,38 @@ class Reminders:
                 raise RuntimeError("Access request timed out. Press r to retry.") from None
         raise PermissionError("Allow access in Privacy & Security → Reminders, then press r")
 
-    def read(self):
+    def catalog(self) -> Snapshot:
         with objc.autorelease_pool():
             self.authorize()
             calendars = self.store.calendarsForEntityType_(REMINDER)
-            lists = [dict(id=str(cal.calendarIdentifier()), name=str(cal.title()),
+            lists = [ReminderList(id=str(cal.calendarIdentifier()), name=str(cal.title()),
                           color=list_color(cal))
                      for cal in calendars]
             default = self.store.defaultCalendarForNewReminders()
-            # One snapshot keeps progress and the Completed view in sync.
-            predicate = self.store.predicateForRemindersInCalendars_(None)
+            return Snapshot(lists=lists, items=[],
+                            defaultList=str(default.calendarIdentifier()) if default else None)
+
+    def get(self, identifier):
+        with objc.autorelease_pool():
+            self.authorize()
+            self.store.reset()
+            item = self.store.calendarItemWithIdentifier_(identifier)
+            return as_row(item) if isinstance(item, EK.EKReminder) else None
+
+    def read(self, completed=True, list_id=None) -> Snapshot:
+        with objc.autorelease_pool():
+            data = self.catalog()
+            calendars = None
+            if list_id is not None:
+                calendar = self.store.calendarWithIdentifier_(list_id)
+                if calendar is None:
+                    raise ValueError("List no longer available")
+                calendars = [calendar]
+            if completed:
+                predicate = self.store.predicateForRemindersInCalendars_(calendars)
+            else:
+                predicate = self.store.predicateForIncompleteRemindersWithDueDateStarting_ending_calendars_(
+                    None, None, calendars)
             result = Future()
             token = self.store.fetchRemindersMatchingPredicate_completion_(predicate, result.set_result)
             try:
@@ -180,21 +214,24 @@ class Reminders:
                 raise RuntimeError("Reminders timed out. Press r to retry.") from None
             if items is None:
                 raise RuntimeError("Could not load reminders. Press r to retry.")
-            return dict(lists=lists, items=[as_row(item) for item in items],
-                        defaultList=str(default.calendarIdentifier()) if default else None)
+            data["items"] = [as_row(item) for item in items]
+            return data
 
-    def save(self, action, list, id=None, **fields):
+    def save(self, action, expected, fields):
         with objc.autorelease_pool():
-            calendar = self.store.calendarWithIdentifier_(list)
+            self.authorize()
+            # Discard cached objects before comparing the editor's snapshot.
+            self.store.reset()
+            list_id = expected["list"] if expected else fields["list"]
+            calendar = self.store.calendarWithIdentifier_(list_id)
             if not calendar or not calendar.allowsContentModifications():
                 raise RuntimeError("List unavailable or read-only")
-            if action == "add":
+            if expected is None:
                 item = EK.EKReminder.reminderWithEventStore_(self.store)
                 item.setCalendar_(calendar)
             else:
-                item = self.store.calendarItemWithIdentifier_(id)
-                if not isinstance(item, EK.EKReminder) or item.calendar().calendarIdentifier() != list:
-                    raise RuntimeError("Reminder moved or deleted. Press r to refresh.")
+                item = self.store.calendarItemWithIdentifier_(expected["id"])
+                check_current(expected, as_row(item) if isinstance(item, EK.EKReminder) else None)
             if action == "delete":
                 ok, error = self.store.removeReminder_commit_error_(item, True, None)
             elif action in ("add", "edit"):
