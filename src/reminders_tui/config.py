@@ -11,25 +11,30 @@ else:
     import tomli as tomllib
 
 from .model import VIEWS
+from .theme import THEME_NAMES
 
 
 @dataclass(frozen=True)
 class Preferences:
+    theme: str = "default"
     start_view: str = "all"
     show_completed: bool = False
 
 
 def parse(data: dict) -> Preferences:
-    unknown = data.keys() - {"start_view", "show_completed"}
+    unknown = data.keys() - {"start_view", "show_completed", "theme"}
     if unknown:
         raise ValueError(f"Unknown setting: {sorted(unknown)[0]}")
+    theme = data.get("theme", "default")
+    if theme not in THEME_NAMES:
+        raise ValueError(f"theme must be one of {', '.join(THEME_NAMES)}")
     view = data.get("start_view", "all")
     if not isinstance(view, str) or view not in VIEWS:
         raise ValueError(f"start_view must be one of {', '.join(VIEWS)}")
     completed = data.get("show_completed", False)
     if not isinstance(completed, bool):
         raise ValueError("show_completed must be true or false")
-    return Preferences(start_view=view, show_completed=completed)
+    return Preferences(theme=theme, start_view=view, show_completed=completed)
 
 
 def load(path: Optional[str] = None) -> Preferences:

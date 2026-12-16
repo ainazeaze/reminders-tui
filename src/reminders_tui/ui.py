@@ -39,7 +39,7 @@ class App:
         self.displayed = []
         self.has_colors = c.has_colors()
         self.inks = {}
-        self.colors = theme.initialize()
+        self.colors, self.background = theme.initialize(screen, preferences.theme)
         theme.prepare_colors(self)
         self.s.keypad(True)
         self.s.timeout(POLL_MS)

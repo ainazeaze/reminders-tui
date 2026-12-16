@@ -35,3 +35,35 @@ class ConfigTests(unittest.TestCase):
         for data in ({"start_view": "unknown"}, {"show_completed": "false"}, {"typo": 0}):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 parse(data)
+
+
+class PaletteTests(unittest.TestCase):
+    def test_theme_validation(self):
+        self.assertEqual(parse({"theme": "gruvbox"}).theme, "gruvbox")
+        with self.assertRaisesRegex(ValueError, "theme"):
+            parse({"theme": "typo"})
+
+    def test_palettes(self):
+        from unittest.mock import Mock
+
+        from reminders_tui import theme
+
+        for size in (8, 256):
+            palettes = set()
+            for name in theme.THEMES:
+                with (
+                    patch("curses.has_colors", return_value=True),
+                    patch("curses.COLORS", size, create=True),
+                    patch("curses.use_default_colors"),
+                    patch("curses.init_pair") as init,
+                    patch("curses.color_pair", side_effect=lambda n: n),
+                ):
+                    screen = Mock()
+                    _, background = theme.initialize(screen, name)
+                    colors = tuple(call.args[1] for call in init.call_args_list)
+                    self.assertTrue(
+                        all(0 <= color < size and color != background for color in colors)
+                    )
+                    self.assertEqual(screen.bkgd.called, size == 256)
+                    palettes.add(colors)
+            self.assertEqual(len(palettes), 4)

@@ -14,6 +14,7 @@ def parser():
     )
     root.add_argument("--demo", action="store_true", help="use temporary sample data")
     root.add_argument("--config", metavar="PATH", help="use a different TUI configuration file")
+    root.add_argument("--theme", metavar="NAME", help="override the TUI palette for one run")
     commands = root.add_subparsers(dest="command")
     shared = argparse.ArgumentParser(add_help=False)
     shared.add_argument(

@@ -12,12 +12,20 @@ def main():
     backend = None
     try:
         if args.command:
-            if args.config is not None:
-                parser.error("--config applies only to the interactive app")
+            if args.config is not None or args.theme is not None:
+                parser.error("--config and --theme apply only to the interactive app")
         else:
             from .config import load
 
             preferences = load(args.config)
+            if args.theme is not None:
+                from dataclasses import replace
+
+                from .theme import THEME_NAMES
+
+                if args.theme not in THEME_NAMES:
+                    parser.error(f"--theme must be one of {', '.join(THEME_NAMES)}")
+                preferences = replace(preferences, theme=args.theme)
         if args.demo:
             from .demo import DemoBackend
 
