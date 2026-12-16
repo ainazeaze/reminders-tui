@@ -3,6 +3,7 @@ import time
 from datetime import datetime
 
 from . import editors, keys, layout, theme
+from .config import Preferences
 from .dates import parse_due, postponed
 from .demo import DemoBackend
 from .model import ALERTS, PRIORITIES, REPEATS, VIEWS, Snapshot, daily_progress, filter_rows
@@ -11,7 +12,7 @@ from .theme import ACCENT, ESCAPE_MS, MIN_HEIGHT, MIN_WIDTH, POLL_MS, WARNING
 
 
 class App:
-    def __init__(self, screen, backend, pool):
+    def __init__(self, screen, backend, pool, preferences=Preferences()):
         if backend is None:
             backend = DemoBackend()
         self.service = ReminderService(backend)
@@ -19,8 +20,8 @@ class App:
         self.data: Snapshot = (
             backend.read() if pool is None else Snapshot(items=[], lists=[], defaultList=None)
         )
-        self.index, self.view, self.query = 0, "all", ""
-        self.completed = False
+        self.index, self.view, self.query = 0, preferences.start_view, ""
+        self.completed = preferences.show_completed
         self.sidebar = False
         self.job = None
         self.saving = False

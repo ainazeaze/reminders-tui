@@ -11,6 +11,13 @@ def main():
     args = parser.parse_args()
     backend = None
     try:
+        if args.command:
+            if args.config is not None:
+                parser.error("--config applies only to the interactive app")
+        else:
+            from .config import load
+
+            preferences = load(args.config)
         if args.demo:
             from .demo import DemoBackend
 
@@ -29,7 +36,9 @@ def main():
 
         c.set_escdelay(ESCAPE_MS)
         with ThreadPoolExecutor(max_workers=1) as pool:
-            c.wrapper(lambda screen: App(screen, backend, None if args.demo else pool).run())
+            c.wrapper(
+                lambda screen: App(screen, backend, None if args.demo else pool, preferences).run()
+            )
     except KeyboardInterrupt:
         raise SystemExit(130) from None
     except ImportError as exc:

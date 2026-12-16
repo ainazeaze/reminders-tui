@@ -13,6 +13,7 @@ def parser():
         description="Manage Apple Reminders. With no command, open the TUI."
     )
     root.add_argument("--demo", action="store_true", help="use temporary sample data")
+    root.add_argument("--config", metavar="PATH", help="use a different TUI configuration file")
     commands = root.add_subparsers(dest="command")
     shared = argparse.ArgumentParser(add_help=False)
     shared.add_argument(
