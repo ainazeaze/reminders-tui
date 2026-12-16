@@ -46,7 +46,7 @@ Use the full reminder ID for `done`. It never uses the row position.
 
 ## Installation
 
-The command on this Mac is a symlink from `~/.local/bin/reminders` to the
+The install commands below create a symlink from `~/.local/bin/reminders` to the
 checkout's launcher. Edits take effect at the next launch. Keep the checkout
 in place or update the link if you move it.
 
@@ -116,6 +116,10 @@ The task list uses relative dates. Details show the exact date and time.
 EventKit does not expose
 Apple's flags, so this app leaves them untouched.
 
+The date field accepts the same date phrases as the CLI. For a reminder
+with a named time zone, the task list shows local time while details and
+editing use the original zone. Postponing preserves the original wall time.
+
 ## Scheduling
 
 Select a task with → and use ↑ or ↓ to choose a menu option. Press Enter
@@ -141,17 +145,43 @@ Python uses EventKit through PyObjC. The app reloads after writes and
 receives native notifications when the store changes. Apple manages account
 and iCloud sync. There is no separate database. Press `r` to refresh manually.
 
+Before editing or deleting, the app re-reads the reminder and compares
+it with the version you opened. If another device changed it, press
+`r`, review the updated task, then reapply your edit. This check cannot
+detect an update that arrives between the final read and write.
+
+Saves run in the background. Navigation remains available while a save is
+pending. Wait for it to finish before making another edit or quitting.
+If the terminal shrinks during editing, resize it to resume the draft.
+
 ## Source layout
 
 - `reminders` launches the checkout from any directory.
 - `src/reminders_tui/__main__.py` handles startup and terminal setup.
 - `src/reminders_tui/cli.py` handles shell commands and JSON output.
-- `src/reminders_tui/dates.py` parses quick-add dates.
+- `src/reminders_tui/dates.py` handles shared date parsing, display and scheduling.
 - `src/reminders_tui/ui.py` handles navigation, edits and synchronization.
 - `src/reminders_tui/editors.py` handles choices and multiline note editing.
 - `src/reminders_tui/layout.py` draws the panes, progress bar and shortcuts.
-- `src/reminders_tui/model.py` handles dates, filters, sorting and demo data.
+- `src/reminders_tui/model.py` defines typed records, filters and ranking.
+- `src/reminders_tui/keys.py` defines commands and shortcut descriptions.
+- `src/reminders_tui/theme.py` manages terminal colors and layout thresholds.
+- `src/reminders_tui/service.py` coordinates writes and checks persisted results.
+- `src/reminders_tui/demo.py` supplies the in-memory backend.
 - `src/reminders_tui/macos.py` uses EventKit to read and update Reminders.
 - `pyproject.toml` defines the package and command for Python installers.
 
-Run offline tests with `.venv/bin/python -m unittest`.
+## Development
+
+From the repository root with the virtual environment created above, run
+
+```sh
+.venv/bin/python -m pip install -e '.[dev]'
+.venv/bin/python -m unittest
+.venv/bin/ruff check
+.venv/bin/ruff format --check
+.venv/bin/ty check
+```
+
+The automated tests use sample data and mocks for writes. They do not
+create, update or delete personal reminders.
