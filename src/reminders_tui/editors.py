@@ -2,6 +2,7 @@
 import curses as c
 
 from . import layout
+from .theme import ACCENT, MIN_WIDTH
 
 
 def choose(app, title, choices, current=None):
@@ -11,7 +12,7 @@ def choose(app, title, choices, current=None):
         app.draw()
         if not app.editor_ready():
             return None
-        width = min(app.w - 3, 48)
+        width = min(app.w - 3, MIN_WIDTH)
         height = len(keys) + 3
         x, y = (app.w-width)//2, (app.h-height)//2
         for line in range(y, y+height):
@@ -21,7 +22,7 @@ def choose(app, title, choices, current=None):
             label = ("✓ " if key == current else "  ") + choices[key]
             app.line(y+i+1, x+2, label.ljust(width-4), 0,
                      c.A_REVERSE if i == index else 0, width-4)
-        app.line(y+height-2, x+2, "↑↓ select   Enter apply   Esc cancel", 1)
+        app.line(y+height-2, x+2, "↑↓ select   Enter apply   Esc cancel", ACCENT)
         try:
             k = app.read_key()
         except c.error:
@@ -57,10 +58,10 @@ def notes(app, value):
             col = 2 + sum(map(layout.cells, before))
             ch = text[x:x+1] or " "
             app.line(screen_y, 2, before)
-            app.line(screen_y, col, ch, 1, c.A_REVERSE)
+            app.line(screen_y, col, ch, ACCENT, c.A_REVERSE)
             col += layout.cells(ch)
             app.line(screen_y, col, text[x+1:], width=app.w-3-col)
-        app.line(app.h-1, 1, "Enter newline   Ctrl-G save   Esc cancel", 1)
+        app.line(app.h-1, 1, "Enter newline   Ctrl-G save   Esc cancel", ACCENT)
         try:
             k = app.read_key()
         except c.error:

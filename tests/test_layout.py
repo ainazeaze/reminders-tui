@@ -4,7 +4,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from reminders_tui.layout import palette_index, wrap
+from reminders_tui.layout import wrap
+from reminders_tui.theme import palette_index
 from reminders_tui.ui import App
 
 

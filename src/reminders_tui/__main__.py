@@ -21,7 +21,8 @@ def main():
             return
         import curses as c
         from .ui import App
-        c.set_escdelay(30)
+        from .theme import ESCAPE_MS
+        c.set_escdelay(ESCAPE_MS)
         with ThreadPoolExecutor(max_workers=1) as pool:
             c.wrapper(lambda screen: App(screen, backend, None if args.demo else pool).run())
     except KeyboardInterrupt:

@@ -1,7 +1,8 @@
 import curses as c
 import time
 from datetime import datetime
-from . import editors, layout
+from . import editors, layout, keys, theme
+from .theme import MIN_WIDTH, MIN_HEIGHT, POLL_MS, ESCAPE_MS, ACCENT, WARNING
 from .dates import parse_due, postponed
 from .service import ReminderService
 from .demo import DemoBackend
@@ -32,15 +33,12 @@ class App:
         self.expanded = False
         self.scroll = 0
         self.displayed = []
+        self.has_colors = c.has_colors()
         self.inks = {}
-        self.colors = [0] * 8
-        if c.has_colors():
-            c.use_default_colors()
-            for n, color in enumerate([6, 4, 2, 3, 1, 5, 7], 1):
-                c.init_pair(n, color, -1)
-                self.colors[n] = c.color_pair(n)
+        self.colors = theme.initialize()
+        theme.prepare_colors(self)
         self.s.keypad(True)
-        self.s.timeout(150)
+        self.s.timeout(POLL_MS)
         c.curs_set(0)
 
     def prepare_view(self):
@@ -71,7 +69,7 @@ class App:
         if key != "\x1b":
             return key
         # Some terminals send normal cursor sequences even in keypad mode.
-        self.s.timeout(30)
+        self.s.timeout(ESCAPE_MS)
         try:
             prefix = self.s.get_wch()
             if prefix in ("[", "O"):
@@ -81,20 +79,21 @@ class App:
         except c.error:
             pass
         finally:
-            self.s.timeout(150)
+            self.s.timeout(POLL_MS)
         return key
 
     def navigate(self, key, count):
-        if key == c.KEY_LEFT:
+        action = keys.ACTIONS.get(key)
+        if action == "lists":
             self.sidebar = True
-        elif key in (c.KEY_RIGHT, "\n", "\r", c.KEY_ENTER):
+        elif action == "tasks":
             self.sidebar = False
-        elif key in ("\t", c.KEY_BTAB, "j", "k", c.KEY_UP, c.KEY_DOWN):
-            step = 1 if key in ("\t", "j", c.KEY_DOWN) else -1
-            if key in ("\t", c.KEY_BTAB) or self.sidebar or not count:
+        elif action in ("next", "previous", "down", "up"):
+            step = 1 if action in ("next", "down") else -1
+            if action in ("next", "previous") or self.sidebar or not count:
                 self.sidebar = True
-                keys = list(self.views())
-                self.view = keys[(keys.index(self.view) + step) % len(keys)]
+                views = list(self.views())
+                self.view = views[(views.index(self.view) + step) % len(views)]
                 self.index = 0
             else:
                 self.index = max(0, min(self.index + step, count - 1))
@@ -109,6 +108,7 @@ class App:
     def apply_snapshot(self, snapshot):
         key = self.displayed[self.index]["id"] if self.index < len(self.displayed) else None
         self.data = snapshot
+        theme.prepare_colors(self)
         self.cache_key = self.progress_key = None
         if self.view not in self.views():
             self.view = "all"
@@ -164,27 +164,16 @@ class App:
         self.h, self.w = self.s.getmaxyx()
         h, w = self.h, self.w
         b, dim, rev = c.A_BOLD, c.A_DIM, c.A_REVERSE
-        if w < 48 or h < 12:
-            self.line(0,0,"Resize to 48 × 12 or larger · q quits",4)
+        if w < MIN_WIDTH or h < MIN_HEIGHT:
+            self.line(0,0,"Resize to 48 × 12 or larger · q quits",WARNING)
             return
         self.prepare_view()
         layout.draw(self)
         if self.help:
             self.s.erase()
-            shortcuts = [
-                "REMINDERS   /   Keys",
-                "↑↓ j/k move   ← lists   → tasks   Tab next",
-                "a add   e edit   d delete   Space complete",
-                "i details   ↑↓ scroll   Esc close",
-                "p priority   n notes   s postpone",
-                "b alert   t repeat   c show/hide completed",
-                "/ search   Esc clear   r refresh   q quit",
-                "Notes · Enter newline   Ctrl-G save",
-                "Alerts need a time. Repeat needs a date.",
-                "Any key returns",
-            ]
+            shortcuts = keys.help_lines()
             for i,t in enumerate(shortcuts):
-                self.line(i+1,2,t,1 if i==0 else 0)
+                self.line(i+1,2,t,ACCENT if i==0 else 0)
 
     def search(self):
         previous = self.query, self.index, self.sidebar
@@ -199,10 +188,10 @@ class App:
     def editor_ready(self):
         while True:
             self.h, self.w = self.s.getmaxyx()
-            if self.h >= 12 and self.w >= 48:
+            if self.h >= MIN_HEIGHT and self.w >= MIN_WIDTH:
                 return True
             self.s.erase()
-            self.line(0, 0, "Resize to 48 × 12 · Esc cancels", 4)
+            self.line(0, 0, "Resize to 48 × 12 · Esc cancels", WARNING)
             try:
                 if self.read_key() == "\x1b":
                     return False
@@ -219,7 +208,7 @@ class App:
             for y in range(self.h-3,self.h):
                 self.s.move(y,0)
                 self.s.clrtoeol()
-            self.line(self.h-3,2,label,1,c.A_BOLD)
+            self.line(self.h-3,2,label,ACCENT,c.A_BOLD)
             left = value[:pos][::-1]
             prefix = layout.clip(left,max(0,self.w-7))[::-1]
             self.line(self.h-2,2,prefix)
@@ -294,68 +283,81 @@ class App:
             if self.help:
                 self.help = False
                 continue
-            if k == "q":
+            action = keys.ACTIONS.get(k)
+            if action == "quit":
                 if self.saving:
-                    self.status = "Finishing save…"
                     continue
                 return
-            if self.w < 48 or self.h < 12: continue
-            if self.expanded:
-                if k in ("j", c.KEY_DOWN): self.scroll += 1
-                elif k in ("k", c.KEY_UP): self.scroll = max(0, self.scroll-1)
-                elif k == "?": self.help = True
-                elif k in ("i", "\x1b"): self.expanded = False
+            if self.w < MIN_WIDTH or self.h < MIN_HEIGHT:
                 continue
-            rows = self.displayed
-            row = rows[self.index] if rows else None
-            if self.navigate(k, len(rows)):
+            if not self.expanded and self.navigate(k, len(self.displayed)):
                 continue
-            elif k == "?": self.help = True
-            elif k == "\x1b": self.query,self.index = "",0
-            elif k == "/":
-                self.search()
-            elif self.job: continue
-            elif self.error and k == "r" and self.pool is None: self.error = ""
-            elif k == "r": self.refresh()
-            elif k == "c" and self.view not in ("completed", "overdue"):
-                self.completed = not self.completed
-            elif k == "a": self.edit(None)
-            elif row and not self.sidebar:
-                if k == "i": self.expanded = True
-                elif k == "s":
-                    options = {}
-                    for days in (1, 7):
-                        try:
-                            options[days] = postponed(row["due"], days)
-                        except ValueError:
-                            continue
-                    if not options:
-                        self.error = "Date exceeds the supported range"
-                        continue
-                    days = editors.choose(self, "Postpone", {
-                        k: ("One day" if k == 1 else "One week") + " · " + v
-                        for k, v in options.items()
-                    })
-                    if days:
-                        self.save("edit", row, due=options[days])
-                elif k in ("b", "t", "p"):
-                    field, choices = {
-                        "b": ("alert", ALERTS),
-                        "t": ("repeat", REPEATS),
-                        "p": ("priority", {name: name.title() for name in PRIORITIES}),
-                    }[k]
-                    current = row.get(field, "none")
-                    if current == "custom":
-                        self.error = f"Edit custom {field} settings in Reminders"
-                        continue
-                    choice = editors.choose(self, field.title(), choices, current)
-                    if choice and choice != current:
-                        self.save("edit", row, **{field: choice})
-                elif k == "n":
-                    value = editors.notes(self, row.get("notes", ""))
-                    if value is not None and value != row.get("notes", ""):
-                        self.save("edit", row, notes=value)
-                elif k == "e": self.edit(row)
-                elif k == " ": self.save("edit",row,done=not row["done"])
-                elif k == "d" and self.ask("Type yes to delete · "+row["title"])=="yes":
-                    self.save("delete",row)
+            self.dispatch(action)
+
+    def dispatch(self, action):
+        if action == "help":
+            self.help = True
+        elif self.expanded:
+            if action == "down":
+                self.scroll += 1
+            elif action == "up":
+                self.scroll = max(0, self.scroll-1)
+            elif action in ("details", "clear"):
+                self.expanded = False
+        elif action == "clear":
+            self.query, self.index = "", 0
+        elif action == "search":
+            self.search()
+        elif action == "completed" and self.view not in ("completed", "overdue"):
+            self.completed = not self.completed
+        elif self.job:
+            return
+        elif action == "refresh":
+            self.error = ""
+            self.refresh()
+        elif action == "add":
+            self.edit(None)
+        elif self.displayed and not self.sidebar:
+            self.task_action(action, self.displayed[self.index])
+
+    def task_action(self, action, row):
+        if action == "details":
+            self.expanded = True
+        elif action == "postpone":
+            options = {}
+            for days in (1, 7):
+                try:
+                    options[days] = postponed(row["due"], days)
+                except ValueError:
+                    continue
+            if not options:
+                self.error = "Date exceeds the supported range"
+                return
+            days = editors.choose(self, "Postpone", {
+                k: ("One day" if k == 1 else "One week") + " · " + v
+                for k, v in options.items()
+            })
+            if days:
+                self.save("edit", row, due=options[days])
+        elif action in ("alert", "repeat", "priority"):
+            choices = {
+                "alert": ALERTS, "repeat": REPEATS,
+                "priority": {name: name.title() for name in PRIORITIES},
+            }[action]
+            current = row.get(action, "none")
+            if current == "custom":
+                self.error = f"Edit custom {action} settings in Reminders"
+                return
+            choice = editors.choose(self, action.title(), choices, current)
+            if choice and choice != current:
+                self.save("edit", row, **{action: choice})
+        elif action == "notes":
+            value = editors.notes(self, row.get("notes", ""))
+            if value is not None and value != row.get("notes", ""):
+                self.save("edit", row, notes=value)
+        elif action == "edit":
+            self.edit(row)
+        elif action == "toggle":
+            self.save("edit", row, done=not row["done"])
+        elif action == "delete" and self.ask("Type yes to delete · "+row["title"])=="yes":
+            self.save("delete", row)
