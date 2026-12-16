@@ -82,7 +82,6 @@ def canonical(key: Key) -> Key:
 class KeyMap:
     bindings: dict[str, Binding] = field(default_factory=lambda: BINDINGS.copy())
     actions: dict[Key, str] = field(init=False, default_factory=dict)
-
     prefixes: set[str] = field(init=False, default_factory=set)
 
     def __post_init__(self):
@@ -131,7 +130,7 @@ class KeyMap:
         lines = []
         line = ""
         for binding in self.bindings.values():
-            names = "/".join(NAMES.get(k, str(k)) for k in (binding.key, *binding.aliases))
+            names = ", ".join(NAMES.get(k, str(k)) for k in (binding.key, *binding.aliases))
             entry = f"{names} {binding.label}"
             if line and len(line) + len(entry) + 3 > width:
                 lines.append(line)

@@ -69,11 +69,68 @@ more, a details preview appears below the task list while Tasks has focus.
 Focusing Lists hides the preview and gives the task list the full height.
 List colors use the closest available terminal palette colors.
 
+## Personalization
+
+Try a theme without saving preferences or accessing Apple Reminders.
+
+```sh
+reminders --demo --theme catppuccin
+reminders --demo --theme gruvbox
+reminders --demo --theme tokyo-night
+reminders --demo --theme nord
+```
+
+The `default` palette keeps your terminal colors. The four named themes use
+a dark background in 256-color terminals. In eight-color terminals they
+keep the terminal background and approximate the accents. Native list
+colors are still shown when possible.
+
+The TUI reads `~/.config/reminders/config.toml` at startup. Without a file it
+opens All reminders with completed tasks hidden. To preview the
+[example configuration](config.example.toml) from a checkout, run
+`reminders --demo --config config.example.toml`. To install the example
+without overwriting an existing file, run
+
+```sh
+mkdir -p ~/.config/reminders
+cp -n config.example.toml ~/.config/reminders/config.toml
+```
+
+A minimal example opens Today, includes completed tasks and binds two
+shortcuts to details.
+
+```toml
+theme = "nord"
+start_view = "today"
+show_completed = true
+
+[keys]
+details = ["v", "i"]
+delete = "d"
+```
+
+- `start_view` accepts `all`, `today`, `scheduled`, `overdue`, or `completed`.
+- `--config PATH` selects a file for one launch. `--theme NAME` overrides its
+  palette. Shell subcommands ignore the preferences file.
+- Each entry in `[keys]` replaces all shortcuts for that action. Use one
+  character, a two-character sequence, or a list of alternatives. Letter
+  case matters. Named keys are Up, Down, Left, Right, Tab, Shift-Tab,
+  Enter, Esc and Space. See the example file for every action.
+- The first shortcut appears in hints. Press the help key to see all
+  bindings or advance to the next page. Text editors and choice dialogs
+  retain their own controls.
+- Duplicate bindings and ambiguous prefixes (such as `g` and `gg`) produce
+  a startup error with the file path. Press Esc to cancel a pending
+  sequence, or wait one second for it to expire.
+
+## Default shortcuts
+
 | Keys | Action |
 | --- | --- |
 | ↑ ↓ or j k | Move vertically in the focused pane |
-| ← | Focus lists |
-| → or Enter | Focus reminders |
+| ← or h | Focus lists |
+| →, l or Enter | Focus reminders |
+| gg / G | Jump to the first or last item in the focused pane, or top/bottom of details |
 | Tab or Shift-Tab | Cycle views and lists |
 | a / e | Add or edit a title and due date |
 | p | Set priority to None, Low (!), Medium (!!), or High (!!!) |
@@ -85,7 +142,7 @@ List colors use the closest available terminal palette colors.
 | i | Expand details when Tasks has focus. Scroll with ↑ ↓ and close with Esc or i |
 | c | Show or hide completed items outside Completed and Overdue |
 | / or Esc | Search titles in the current view / clear search |
-| d | Delete after typing yes and pressing Enter |
+| dd | Request deletion of the selected task. Type yes and press Enter to confirm |
 | r / ? / q | Refresh / help / quit |
 
 Press / to preview fuzzy matches while typing. For example, `cffbn` matches
@@ -164,6 +221,7 @@ If the terminal shrinks during editing, resize it to resume the draft.
 - `src/reminders_tui/editors.py` handles choices and multiline note editing.
 - `src/reminders_tui/layout.py` draws the panes, progress bar and shortcuts.
 - `src/reminders_tui/model.py` defines typed records, filters and ranking.
+- `src/reminders_tui/config.py` loads and validates TUI preferences.
 - `src/reminders_tui/keys.py` defines commands and shortcut descriptions.
 - `src/reminders_tui/theme.py` manages terminal colors and layout thresholds.
 - `src/reminders_tui/service.py` coordinates writes and checks persisted results.

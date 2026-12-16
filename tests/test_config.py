@@ -31,6 +31,24 @@ class ConfigTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "config.toml"):
                 load()
 
+    def test_example_config_and_paged_help(self):
+        prefs = load(str(Path(__file__).resolve().parents[1] / "config.example.toml"))
+        self.assertEqual(prefs.keys.action("v"), "details")
+        self.assertEqual(prefs.theme, "catppuccin")
+        screen = Screen(48, 12)
+        with patch("curses.has_colors", return_value=False), patch("curses.curs_set"):
+            app = App(screen, None, None, prefs)
+            app.dispatch("help")
+            app.draw()
+            self.assertGreater(app.help_pages, 1)
+            pages = []
+            for page in range(app.help_pages):
+                app.help_page = page
+                app.draw()
+                pages.append(screen.text())
+            self.assertIn("/, f find", "".join(pages))
+            self.assertIn("dd delete", "".join(pages))
+
     def test_invalid_preferences(self):
         for data in ({"start_view": "unknown"}, {"show_completed": "false"}, {"typo": 0}):
             with self.subTest(data=data), self.assertRaises(ValueError):

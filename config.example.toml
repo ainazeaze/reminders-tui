@@ -1,0 +1,36 @@
+# Preview with: reminders --demo --config config.example.toml
+# To keep these settings, copy to ~/.config/reminders/config.toml.
+# Omit any setting to use its default.
+theme = "catppuccin"  # default, catppuccin, gruvbox, tokyo-night, nord
+start_view = "today"  # all, today, scheduled, overdue, completed
+show_completed = false
+
+[keys]
+# The first shortcut appears in the footer. Help lists all aliases.
+# These examples keep the original shortcuts available.
+details = ["v", "i"]
+add = ["A", "a"]
+search = ["/", "f"]
+
+# Remaining defaults. Uncomment to customize.
+# up = ["Up", "k"]
+# down = ["Down", "j"]
+# lists = ["Left", "h"]
+# tasks = ["Right", "l", "Enter"]
+# first = "gg"
+# last = "G"
+# next = "Tab"
+# previous = "Shift-Tab"
+# toggle = "Space"
+# edit = "e"
+# notes = "n"
+# priority = "p"
+# postpone = "s"
+# alert = "b"
+# repeat = "t"
+# delete = "dd"
+# completed = "c"
+# clear = "Esc"
+# refresh = "r"
+# help = "?"
+# quit = "q"

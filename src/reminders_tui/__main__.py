@@ -50,6 +50,8 @@ def main():
     except KeyboardInterrupt:
         raise SystemExit(130) from None
     except ImportError as exc:
+        if exc.name == "tomli":
+            parser.error("Python 3.9 and 3.10 need tomli. Reinstall the project dependencies.")
         parser.error(f"{exc}. Install pyobjc-framework-EventKit or use --demo.")
     except (ValueError, RuntimeError, PermissionError) as exc:
         parser.exit(1, f"reminders: {exc}\n")
