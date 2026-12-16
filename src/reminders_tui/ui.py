@@ -1,11 +1,12 @@
 import curses as c
 import time
+from datetime import datetime
 from . import editors, layout
 from .dates import parse_due, postponed
 from .service import ReminderService
 from .demo import DemoBackend
 
-from .model import (ALERTS, PRIORITIES, REPEATS, VIEWS, Snapshot, visible)
+from .model import (ALERTS, PRIORITIES, REPEATS, VIEWS, Snapshot, filter_rows, daily_progress)
 
 
 class App:
@@ -19,6 +20,12 @@ class App:
         self.completed = False
         self.sidebar = False
         self.job = None
+        self.saving = False
+        self.cache_key = None
+        self.progress_key = None
+        self.progress = (0, 0)
+        self.counts = {}
+        self.now = datetime.now()
         self.status = "Demo · changes stay in memory" if pool is None else ""
         self.error = ""
         self.help = False
@@ -36,8 +43,24 @@ class App:
         self.s.timeout(150)
         c.curs_set(0)
 
-    def rows(self):
-        return visible(self.data, self.view, self.query, self.completed)
+    def prepare_view(self):
+        self.now = datetime.now()
+        key = (self.view, self.query, self.completed, self.now.replace(second=0, microsecond=0))
+        if self.cache_key != key:
+            self.displayed, self.counts = filter_rows(
+                self.data, self.view, self.query, self.completed, self.now)
+            self.cache_key = key
+        if self.progress_key != self.now.date():
+            self.progress = daily_progress(self.data, self.now.date())
+            self.progress_key = self.now.date()
+        self.index = min(max(self.index, 0), max(0, len(self.displayed)-1))
+        if self.sidebar or not self.displayed:
+            self.expanded = False
+        if self.expanded:
+            lines = layout.detail_lines(self.displayed[self.index], self.views(), {}, self.w-1)
+            self.scroll = min(self.scroll, max(0, len(lines)-self.h+6))
+        else:
+            self.scroll = 0
 
     def views(self):
         return {**VIEWS,
@@ -86,9 +109,11 @@ class App:
     def apply_snapshot(self, snapshot):
         key = self.displayed[self.index]["id"] if self.index < len(self.displayed) else None
         self.data = snapshot
+        self.cache_key = self.progress_key = None
         if self.view not in self.views():
             self.view = "all"
-        self.index = next((i for i, row in enumerate(self.rows()) if row["id"] == key), self.index)
+        self.prepare_view()
+        self.index = next((i for i, row in enumerate(self.displayed) if row["id"] == key), self.index)
         if self.pool:
             self.status = "Synced " + time.strftime("%H:%M:%S")
         self.error = ""
@@ -96,22 +121,34 @@ class App:
     def tick(self):
         if self.job and self.job.done():
             job, self.job = self.job, None
+            self.saving = False
             try:
-                self.apply_snapshot(job.result())
+                snapshot = job.result()
             except (ValueError, RuntimeError, PermissionError) as exc:
                 self.error = str(exc)
+                return
+            self.apply_snapshot(snapshot)
         if not self.job and self.backend.poll():
             self.refresh()
 
     def save(self, action, row, **fields):
-        try:
+        def write_and_read():
             self.service.save(action, row, **fields)
-            if self.pool:
-                self.refresh()
-            else:
-                self.apply_snapshot(self.backend.read())
+            return self.backend.read()
+
+        if self.job:
+            return
+        if self.pool:
+            self.error = ""
+            self.saving = True
+            self.job = self.pool.submit(write_and_read)
+            return
+        try:
+            snapshot = write_and_read()
         except (ValueError, RuntimeError, PermissionError) as exc:
             self.error = str(exc)
+            return
+        self.apply_snapshot(snapshot)
 
     def line(self, y, x, text, color=0, attr=0, width=None):
         size = min(self.w-x-1, width if width is not None else self.w)
@@ -130,6 +167,7 @@ class App:
         if w < 48 or h < 12:
             self.line(0,0,"Resize to 48 × 12 or larger · q quits",4)
             return
+        self.prepare_view()
         layout.draw(self)
         if self.help:
             self.s.erase()
@@ -256,7 +294,11 @@ class App:
             if self.help:
                 self.help = False
                 continue
-            if k == "q": return
+            if k == "q":
+                if self.saving:
+                    self.status = "Finishing save…"
+                    continue
+                return
             if self.w < 48 or self.h < 12: continue
             if self.expanded:
                 if k in ("j", c.KEY_DOWN): self.scroll += 1

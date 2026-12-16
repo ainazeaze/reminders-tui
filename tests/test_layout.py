@@ -134,3 +134,48 @@ class EditorTests(unittest.TestCase):
         from reminders_tui.editors import notes
         with patch.object(self.app.s, "getmaxyx", side_effect=[(24,80),(24,80),(8,40),(8,40),(24,80)]), patch.object(self.app, "read_key", side_effect=["X", curses.KEY_RESIZE, "\x07"]):
             self.assertEqual(notes(self.app, "draft"), "draftX")
+
+
+class SyncTests(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import Mock
+        from concurrent.futures import Future
+        from reminders_tui.demo import DemoBackend
+        self.future = Future()
+        self.pool = Mock()
+        self.pool.submit.return_value = self.future
+        with patch("curses.has_colors", return_value=False), patch("curses.curs_set"):
+            self.app = App(Screen(80, 24), DemoBackend(), self.pool)
+        self.app.apply_snapshot(self.app.backend.read())
+
+    def test_write_runs_in_worker_and_blocks_duplicate(self):
+        row = self.app.displayed[0]
+        self.app.save("edit", row, done=True)
+        self.app.save("edit", row, done=True)
+        self.pool.submit.assert_called_once()
+        self.assertTrue(self.app.saving)
+        self.assertFalse(row["done"])
+        self.future.set_result(self.pool.submit.call_args.args[0]())
+        self.app.tick()
+        self.assertFalse(self.app.saving)
+        self.assertNotIn(row["id"], [r["id"] for r in self.app.displayed])
+
+    def test_read_failure_retains_snapshot(self):
+        previous = self.app.data
+        self.app.refresh()
+        self.future.set_exception(PermissionError("Denied"))
+        self.app.tick()
+        self.assertIs(previous, self.app.data)
+        self.assertEqual(self.app.error, "Denied")
+
+    def test_programming_errors_are_not_hidden(self):
+        self.app.refresh()
+        self.future.set_exception(TypeError("Bug"))
+        with self.assertRaises(TypeError):
+            self.app.tick()
+
+    def test_navigation_reuses_results(self):
+        with patch("reminders_tui.ui.filter_rows") as filtering:
+            self.app.navigate(curses.KEY_DOWN, len(self.app.displayed))
+            self.app.prepare_view()
+            filtering.assert_not_called()

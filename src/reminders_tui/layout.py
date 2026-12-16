@@ -101,13 +101,11 @@ def wrap(text, width):
             yield line[start:]
 
 
-def details(app, row, views, inks, x, y, w, h, expanded):
-    frame(app, x, y, w, h, "Details", expanded, "Esc close" if expanded else "i expand")
-    if not row:
-        app.line(y+1, x+2, "No selection", 0, c.A_DIM)
-        return
+def detail_lines(row, views, inks, w):
     lid = row["list"]
     due = row["due"] or "No date"
+    if row.get("timezone"):
+        due += " " + row["timezone"]
     if row.get("priority", "none") != "none":
         due += "  ·  " + row["priority"].title() + " priority"
     if row.get("alert", "none") != "none":
@@ -119,8 +117,13 @@ def details(app, row, views, inks, x, y, w, h, expanded):
                               (views.get(lid, "")+"  ·  "+due, inks.get(lid, 1), 0),
                               (row.get("notes") or "No notes", 0, 0 if row.get("notes") else c.A_DIM)]:
         lines.extend((line, color, attr) for line in wrap(text, w-4))
-    start = min(app.scroll, max(0, len(lines)-h+2)) if expanded else 0
-    app.scroll = start
+    return lines
+
+
+def details(app, row, views, inks, x, y, w, h, expanded):
+    frame(app, x, y, w, h, "Details", expanded, "Esc close" if expanded else "i expand")
+    lines = detail_lines(row, views, inks, w)
+    start = app.scroll if expanded else 0
     for i, (text, color, attr) in enumerate(lines[start:start+h-2]):
         app.line(y+i+1, x+2, text, color, attr, w-4)
 
@@ -149,21 +152,16 @@ def tasks(app, rows, views, now, x, w, h, active):
 
 
 def draw(app):
-    now = datetime.now()
-    rows, counts = filter_rows(app.data, app.view, app.query, app.completed, now)
-    app.displayed = rows
+    now = app.now
+    rows, counts = app.displayed, app.counts
     views = app.views()
-    app.index = min(max(app.index, 0), max(0, len(rows)-1))
     row = rows[app.index] if rows else None
     lists = app.sidebar or not rows
-    if lists:
-        app.expanded = False
-        app.scroll = 0
     w, h = app.w-1, app.h-4
     app.line(0, 1, "● REMINDERS", 1, c.A_BOLD)
     if w >= 64:
         app.line(0, 15, now.strftime("%a %d %b"), 0, c.A_DIM)
-    done, total = daily_progress(app.data, now.date())
+    done, total = app.progress
     filled = round(10*done/total) if total else 0
     progress = f"Today  {done}/{total}  " + "━"*filled + "─"*(10-filled)
     app.line(0, w-len(progress)-1, progress, 3 if done else 1, c.A_BOLD)
@@ -190,7 +188,7 @@ def draw(app):
         if app.view not in ("completed", "overdue"):
             hints.append("c hide done" if app.completed else "c show done")
         hints.append("r refresh")
-    status = app.error or ("Syncing…" if app.job else app.status)
+    status = app.error or ("Saving…" if app.saving else "Syncing…" if app.job else app.status)
     app.line(app.h-2, 1, status, 5 if app.error else 1, width=w-2 if app.error else w-17)
     mode = {"completed": "Completed", "overdue": "Overdue"}.get(
         app.view, "Including done" if app.completed else "Open only")
