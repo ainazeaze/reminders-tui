@@ -67,3 +67,43 @@ class PaletteTests(unittest.TestCase):
                     self.assertEqual(screen.bkgd.called, size == 256)
                     palettes.add(colors)
             self.assertEqual(len(palettes), 4)
+
+
+class BindingTests(unittest.TestCase):
+    def test_conflicts_and_invalid_keys(self):
+        for invalid in [
+            {"add": "q"},
+            {"quit": "k"},
+            {"edit": "Enter"},
+            {"invalid": "x"},
+            {"quit": []},
+            {"quit": 42},
+            {"edit": "Ctrl-Unknown"},
+            "bad",
+        ]:
+            with self.subTest(keys=invalid), self.assertRaises(ValueError):
+                parse({"keys": invalid})
+
+    def test_overrides_are_local(self):
+        prefs = parse({"keys": {"add": "e", "edit": "a", "down": ["Down", "J"]}})
+        self.assertEqual(prefs.keys.action("a"), "edit")
+        self.assertEqual(prefs.keys.action("J"), "down")
+        self.assertIsNone(prefs.keys.action("j"))
+        self.assertEqual(Preferences().keys.action("a"), "add")
+
+    def test_custom_keys_and_hints(self):
+        prefs = parse({"keys": {"details": "v", "quit": "Q", "help": "H"}})
+        screen = Screen(100, 24)
+        with patch("curses.has_colors", return_value=False), patch("curses.curs_set"):
+            app = App(screen, None, None, prefs)
+            app.draw()
+            self.assertIn("v details", screen.text())
+            self.assertIn("H help  Q quit", screen.text())
+            self.assertIn("v expand", screen.text())
+            with patch.object(app, "read_key", side_effect=["i", "v", "Q"]):
+                app.run()
+            self.assertTrue(app.expanded)
+            app.help = True
+            app.draw()
+            self.assertIn("v details", screen.text())
+            self.assertNotIn("i details", screen.text())

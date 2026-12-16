@@ -1,7 +1,7 @@
 """Read-only preferences for interactive sessions."""
 
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
@@ -10,19 +10,21 @@ if sys.version_info >= (3, 11):
 else:
     import tomli as tomllib
 
+from .keys import KeyMap
 from .model import VIEWS
 from .theme import THEME_NAMES
 
 
 @dataclass(frozen=True)
 class Preferences:
+    keys: KeyMap = field(default_factory=KeyMap)
     theme: str = "default"
     start_view: str = "all"
     show_completed: bool = False
 
 
 def parse(data: dict) -> Preferences:
-    unknown = data.keys() - {"start_view", "show_completed", "theme"}
+    unknown = data.keys() - {"start_view", "show_completed", "theme", "keys"}
     if unknown:
         raise ValueError(f"Unknown setting: {sorted(unknown)[0]}")
     theme = data.get("theme", "default")
@@ -34,7 +36,12 @@ def parse(data: dict) -> Preferences:
     completed = data.get("show_completed", False)
     if not isinstance(completed, bool):
         raise ValueError("show_completed must be true or false")
-    return Preferences(theme=theme, start_view=view, show_completed=completed)
+    return Preferences(
+        keys=KeyMap.from_config(data.get("keys", {})),
+        theme=theme,
+        start_view=view,
+        show_completed=completed,
+    )
 
 
 def load(path: Optional[str] = None) -> Preferences:

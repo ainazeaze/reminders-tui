@@ -45,7 +45,12 @@ class ReminderTests(unittest.TestCase):
 
 class NavigationTests(unittest.TestCase):
     def setUp(self):
-        self.ui = App.__new__(App)
+        from unittest.mock import patch
+
+        from .test_layout import Screen
+
+        with patch("curses.has_colors", return_value=False), patch("curses.curs_set"):
+            self.ui = App(Screen(80, 24), None, None)
         self.ui.data = sample()
         self.ui.sidebar = False
         self.ui.view = "all"

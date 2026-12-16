@@ -2,7 +2,7 @@ import curses as c
 import time
 from datetime import datetime
 
-from . import editors, keys, layout, theme
+from . import editors, layout, theme
 from .config import Preferences
 from .dates import parse_due, postponed
 from .demo import DemoBackend
@@ -12,7 +12,11 @@ from .theme import ACCENT, ESCAPE_MS, MIN_HEIGHT, MIN_WIDTH, POLL_MS, WARNING
 
 
 class App:
-    def __init__(self, screen, backend, pool, preferences=Preferences()):
+    def __init__(self, screen, backend, pool, preferences=None):
+        preferences = preferences or Preferences()
+        self.keys = preferences.keys
+        self.help_page = 0
+        self.help_pages = 1
         if backend is None:
             backend = DemoBackend()
         self.service = ReminderService(backend)
@@ -92,7 +96,7 @@ class App:
         return key
 
     def navigate(self, key, count):
-        action = keys.ACTIONS.get(key)
+        action = self.keys.action(key)
         if action == "lists":
             self.sidebar = True
         elif action == "tasks":
@@ -181,15 +185,26 @@ class App:
         self.h, self.w = self.s.getmaxyx()
         h, w = self.h, self.w
         if w < MIN_WIDTH or h < MIN_HEIGHT:
-            self.line(0, 0, "Resize to 48 × 12 or larger · q quits", WARNING)
+            self.line(
+                0, 0, f"Resize to 48 × 12 or larger · {self.keys.key_name('quit')} quits", WARNING
+            )
             return
         self.prepare_view()
         layout.draw(self)
         if self.help:
             self.s.erase()
-            shortcuts = keys.help_lines()
-            for i, t in enumerate(shortcuts):
-                self.line(i + 1, 2, t, ACCENT if i == 0 else 0)
+            shortcuts = self.keys.help_lines(w - 5)
+            capacity = h - 4
+            self.help_pages = (len(shortcuts) + capacity - 1) // capacity
+            self.help_page = min(self.help_page, self.help_pages - 1)
+            start = self.help_page * capacity
+            self.line(1, 2, "REMINDERS   /   Keys", ACCENT, c.A_BOLD)
+            for i, t in enumerate(shortcuts[start : start + capacity]):
+                self.line(i + 2, 2, t)
+            footer = "Any key returns"
+            if self.help_pages > 1:
+                footer = f"{self.help_page + 1}/{self.help_pages}   {self.keys.hint('help', 'next page')}   Other keys return"
+            self.line(h - 1, 2, footer, ACCENT)
 
     def search(self):
         previous = self.query, self.index, self.sidebar
@@ -308,10 +323,14 @@ class App:
             except c.error:
                 continue
             redraw = True
+            action = self.keys.action(k)
             if self.help:
-                self.help = False
+                if action == "help" and self.help_pages > 1:
+                    self.help_page = (self.help_page + 1) % self.help_pages
+                else:
+                    self.help = False
+                    self.help_page = 0
                 continue
-            action = keys.ACTIONS.get(k)
             if action == "quit":
                 if self.saving:
                     continue

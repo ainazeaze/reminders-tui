@@ -4,7 +4,6 @@ import curses as c
 import textwrap
 import unicodedata
 
-from . import keys
 from .dates import local_due, overdue, relative_date
 from .model import ALERTS, REPEATS, VIEWS
 from .theme import (
@@ -114,7 +113,7 @@ def details(app, row, views, inks, x, y, w, h, expanded):
         h,
         "Details",
         expanded,
-        keys.hint("clear", "close") if expanded else keys.hint("details", "expand"),
+        app.keys.hint("clear", "close") if expanded else app.keys.hint("details", "expand"),
     )
     lines = detail_lines(row, views, inks, w)
     start = app.scroll if expanded else 0
@@ -130,7 +129,7 @@ def tasks(app, rows, views, now, x, w, h, active):
         message = (
             "Loading…"
             if app.job
-            else "No matches · Esc clears search"
+            else f"No matches · {app.keys.key_name('clear')} clears search"
             if app.query
             else "No reminders here"
         )
@@ -181,7 +180,7 @@ def draw(app):
             tasks(app, rows, views, now, x, w - x, h - info, not lists)
             if info:
                 details(app, row, views, inks, x, 2 + h - info, w - x, info, False)
-    hints = keys.footer(lists, app.expanded, row and row["done"], app.completed, app.view)
+    hints = app.keys.footer(lists, app.expanded, row and row["done"], app.completed, app.view)
     error = app.write_error or app.error
     status = error or ("Saving…" if app.saving else "Syncing…" if app.job else app.status)
     app.line(app.h - 2, 1, status, ERROR if error else ACCENT, width=w - 2 if error else w - 17)
@@ -190,7 +189,7 @@ def draw(app):
     )
     if not error:
         app.line(app.h - 2, w - 1 - len(mode), mode, 0, c.A_DIM)
-    fixed = keys.hint("help") + "  " + keys.hint("quit")
+    fixed = app.keys.hint("help") + "  " + app.keys.hint("quit")
     pos = 1
     for hint in hints:
         if pos + len(hint) <= w - len(fixed) - 2:
