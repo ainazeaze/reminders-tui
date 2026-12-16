@@ -5,7 +5,8 @@ from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from reminders_tui.model import parse_due, sample, visible
+from reminders_tui.dates import parse_due, relative_date
+from reminders_tui.model import sample, visible
 from reminders_tui.ui import App
 
 
@@ -93,7 +94,7 @@ class EventKitTests(unittest.TestCase):
 class SmartViewTests(unittest.TestCase):
     def test_deadlines_and_progress(self):
         from datetime import datetime
-        from reminders_tui.model import daily_progress, filter_rows, relative_date
+        from reminders_tui.model import daily_progress, filter_rows
         now = datetime(2026, 12, 15, 13, 30)
         data = sample()
         for row, due in zip(data["items"], ["2026-12-13", "2026-12-15 13:29",
@@ -142,3 +143,8 @@ class FuzzySearchTests(unittest.TestCase):
         rows = visible(data, "all", "prt", False)
         self.assertEqual(rows[0]["id"], "3")
         self.assertIn("1", [r["id"] for r in rows])
+
+    def test_best_subsequence(self):
+        from reminders_tui.model import match_rank
+        self.assertLess(match_rank("a-----a-b", "ab"), match_rank("a--b", "ab"))
+        self.assertIsNone(match_rank("a", "aa"))

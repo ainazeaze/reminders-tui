@@ -50,3 +50,37 @@ def quick_add(text, due=None, literal=False, today=None):
         return title, f"{target} {parsed:%H:%M}"
     except (ValueError, OverflowError) as exc:
         raise ValueError(f"Invalid date or time: {match[0].strip()}") from exc
+
+
+def overdue(due, now):
+    if not due:
+        return False
+    cutoff = now.isoformat(sep=" ", timespec="minutes")
+    return due < cutoff[:len(due)]
+
+
+def relative_date(due, now, done=False):
+    if not due:
+        return ""
+    delta = (date.fromisoformat(due[:10]) - now.date()).days
+    if delta < 0 and not done:
+        label = f"{-delta} day{'s' if delta != -1 else ''} overdue"
+    elif delta in (-1, 0, 1):
+        label = {-1: "Yesterday", 0: "Today", 1: "Tomorrow"}[delta]
+    elif 1 < delta <= 7:
+        label = f"In {delta} days"
+    else:
+        label = due[:10]
+    return label + due[10:]
+
+def postponed(due, days):
+    """Shift by calendar days and keep the original local wall time."""
+    start = date.fromisoformat(due[:10]) if due else date.today()
+    try:
+        return str(start + timedelta(days=days)) + due[10:]
+    except OverflowError as exc:
+        raise ValueError("Date exceeds the supported range") from exc
+
+
+def parse_due(value: str) -> str:
+    return quick_add("Reminder", due=value)[1] if value.strip() else ""

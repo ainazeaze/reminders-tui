@@ -2,6 +2,9 @@ from datetime import date, datetime, timedelta
 from typing import Optional, TypedDict, Union
 
 
+from .dates import overdue
+
+
 class Snapshot(TypedDict):
     items: list[dict[str, Union[str, bool]]]
     lists: list[dict[str, str]]
@@ -26,17 +29,6 @@ def sample() -> Snapshot:
     return dict(lists=lists, items=items, defaultList="Personal")
 
 
-def parse_due(value):
-    value = value.strip().lower()
-    if not value:
-        return ""
-    for offset, word in enumerate(("today", "tomorrow")):
-        if value.split()[0] == word:
-            value = str(date.today() + timedelta(days=offset)) + value[len(word):]
-    fmt = "%Y-%m-%d" + (" %H:%M" if " " in value else "")
-    return datetime.strptime(value, fmt).strftime(fmt)
-
-
 PRIORITIES = {"none": 0, "low": 9, "medium": 5, "high": 1}
 
 
@@ -48,28 +40,6 @@ def priority_name(number):
 
 VIEWS = {"all": "All reminders", "today": "Today", "scheduled": "Scheduled",
          "overdue": "Overdue", "completed": "Completed"}
-
-
-def overdue(due, now):
-    if not due:
-        return False
-    cutoff = now.isoformat(sep=" ", timespec="minutes")
-    return due < cutoff[:len(due)]
-
-
-def relative_date(due, now, done=False):
-    if not due:
-        return ""
-    delta = (date.fromisoformat(due[:10]) - now.date()).days
-    if delta < 0 and not done:
-        label = f"{-delta} day{'s' if delta != -1 else ''} overdue"
-    elif delta in (-1, 0, 1):
-        label = {-1: "Yesterday", 0: "Today", 1: "Tomorrow"}[delta]
-    elif 1 < delta <= 7:
-        label = f"In {delta} days"
-    else:
-        label = due[:10]
-    return label + due[10:]
 
 
 def daily_progress(data, today):
@@ -101,15 +71,22 @@ def match_rank(title, query):
     start = title.find(query)
     if start >= 0:
         return (0, start)
-    cursor = gaps = 0
-    for ch in query:
-        pos = title.find(ch, cursor)
-        if pos < 0:
-            return None
-        if cursor:
-            gaps += pos - cursor
-        cursor = pos + 1
-    return (1, gaps)
+    # For each prefix, remember its latest possible start. Updating in
+    # reverse prevents a single letter from matching twice.
+    starts = [-1] * len(query)
+    best = None
+    for pos, ch in enumerate(title):
+        for i in range(len(query)-1, -1, -1):
+            if ch != query[i]:
+                continue
+            start = starts[i-1] if i else pos
+            if start < 0:
+                continue
+            starts[i] = start
+            if i == len(query)-1:
+                gaps = pos - start + 1 - len(query)
+                best = gaps if best is None else min(best, gaps)
+    return (1, best) if best is not None else None
 
 
 def filter_rows(data, view, query, completed, now):
@@ -134,12 +111,6 @@ def visible(data, view, query, completed):
     return filter_rows(data, view, query, completed, datetime.now())[0]
 
 
-def postponed(due, days):
-    """Shift by calendar days and keep the original local wall time."""
-    start = date.fromisoformat(due[:10]) if due else date.today()
-    return str(start + timedelta(days=days)) + due[10:]
-
-
 ALERTS = {"none": "Off", "at": "At due time", "15m": "15 min before",
           "1h": "1 hour before", "1d": "1 day before"}
 REPEATS = {"none": "Never", "daily": "Daily", "weekly": "Weekly", "monthly": "Monthly"}
@@ -149,8 +120,10 @@ def schedule_error(row, changes):
     due = changes.get("due", row.get("due", ""))
     alert = changes.get("alert", row.get("alert", "none"))
     repeat = changes.get("repeat", row.get("repeat", "none"))
+    if "due" in changes and (alert == "custom" or repeat == "custom"):
+        return "Edit dates for custom schedules in Apple Reminders"
     if alert != "none" and " " not in due and ("due" in changes or "alert" in changes):
-        return "Set a due time with e or turn off the alert"
+        return "Set a due time or turn off the alert"
     if repeat != "none" and not due and ("due" in changes or "repeat" in changes):
-        return "Set a date with e or turn off repeat"
+        return "Set a date or turn off repeat"
     return ""

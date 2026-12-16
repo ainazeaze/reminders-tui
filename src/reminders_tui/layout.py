@@ -5,7 +5,8 @@ import unicodedata
 from datetime import datetime
 from functools import lru_cache
 
-from .model import ALERTS, REPEATS, VIEWS, daily_progress, filter_rows, overdue, relative_date
+from .model import ALERTS, REPEATS, VIEWS, daily_progress, filter_rows
+from .dates import overdue, relative_date
 
 
 def cells(ch):

@@ -1,10 +1,10 @@
 import curses as c
 import time
 from . import editors, layout
+from .dates import parse_due, postponed
 from uuid import uuid4
 
-from .model import (ALERTS, PRIORITIES, REPEATS, VIEWS, Snapshot, parse_due,
-                    postponed, sample, schedule_error, visible)
+from .model import (ALERTS, PRIORITIES, REPEATS, VIEWS, Snapshot, sample, schedule_error, visible)
 
 
 class App:
@@ -167,13 +167,26 @@ class App:
         else:
             self.query = result.strip()
 
+    def editor_ready(self):
+        while True:
+            self.h, self.w = self.s.getmaxyx()
+            if self.h >= 12 and self.w >= 48:
+                return True
+            self.s.erase()
+            self.line(0, 0, "Resize to 48 × 12 · Esc cancels", 4)
+            try:
+                if self.read_key() == "\x1b":
+                    return False
+            except c.error:
+                continue
+
     def ask(self, label, value="", preview=False):
         pos = len(value)
         while True:
             if preview:
                 self.query = value
             self.draw()
-            if self.h < 12 or self.w < 48: return None
+            if not self.editor_ready(): return None
             for y in range(self.h-3,self.h):
                 self.s.move(y,0)
                 self.s.clrtoeol()
@@ -277,10 +290,18 @@ class App:
             elif row and not self.sidebar:
                 if k == "i": self.expanded = True
                 elif k == "s":
-                    options = {days: postponed(row["due"], days) for days in (1, 7)}
+                    options = {}
+                    for days in (1, 7):
+                        try:
+                            options[days] = postponed(row["due"], days)
+                        except ValueError:
+                            continue
+                    if not options:
+                        self.error = "Date exceeds the supported range"
+                        continue
                     days = editors.choose(self, "Postpone", {
-                        1: "One day    · " + options[1],
-                        7: "One week   · " + options[7],
+                        k: ("One day" if k == 1 else "One week") + " · " + v
+                        for k, v in options.items()
                     })
                     if days:
                         self.save("edit", row, due=options[days])

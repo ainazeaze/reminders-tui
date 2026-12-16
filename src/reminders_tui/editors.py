@@ -9,7 +9,7 @@ def choose(app, title, choices, current=None):
     index = keys.index(current) if current in keys else 0
     while True:
         app.draw()
-        if app.h < 12 or app.w < 48:
+        if not app.editor_ready():
             return None
         width = min(app.w - 3, 48)
         height = len(keys) + 3
@@ -43,7 +43,7 @@ def notes(app, value):
     while True:
         app.s.erase()
         app.h, app.w = app.s.getmaxyx()
-        if app.h < 12 or app.w < 48:
+        if not app.editor_ready():
             return None
         layout.frame(app, 0, 0, app.w-1, app.h-1, "Notes", True,
                      f"Line {y+1}/{len(lines)}")

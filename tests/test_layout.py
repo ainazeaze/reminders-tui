@@ -104,7 +104,7 @@ class EditorTests(unittest.TestCase):
         self.assertEqual(self.app.displayed[0]["notes"], "AB")
 
     def test_postpone_keeps_selection(self):
-        from reminders_tui.model import postponed
+        from reminders_tui.dates import postponed
         self.play("j", "j")
         before = self.app.displayed[2].copy()
         self.play("s", "j", "\n")
@@ -124,3 +124,13 @@ class EditorTests(unittest.TestCase):
         self.assertTrue(row["due"])
         self.play("b", "k", "k", "\n", "t", "k", "k", "\n")
         self.assertEqual((row["alert"], row["repeat"]), ("none", "none"))
+
+    def test_postpone_overflow(self):
+        from reminders_tui.dates import postponed
+        with self.assertRaises(ValueError):
+            postponed("9999-12-29", 7)
+
+    def test_resize_preserves_notes(self):
+        from reminders_tui.editors import notes
+        with patch.object(self.app.s, "getmaxyx", side_effect=[(24,80),(24,80),(8,40),(8,40),(24,80)]), patch.object(self.app, "read_key", side_effect=["X", curses.KEY_RESIZE, "\x07"]):
+            self.assertEqual(notes(self.app, "draft"), "draftX")
