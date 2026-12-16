@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Optional, TypedDict
 
-from .dates import overdue
+from .dates import local_due, overdue
 
 
 class ReminderList(TypedDict):
@@ -47,7 +47,7 @@ VIEWS = {"all": "All reminders", "today": "Today", "scheduled": "Scheduled",
 
 
 def daily_progress(data, today):
-    scheduled = [r for r in data["items"] if r["due"][:10] == str(today)]
+    scheduled = [r for r in data["items"] if local_due(r)[:10] == str(today)]
     return sum(bool(r["done"]) for r in scheduled), len(scheduled)
 
 
@@ -58,7 +58,7 @@ def memberships(row, completed, now):
             return
     yield "all"
     yield row["list"]
-    due = row["due"]
+    due = local_due(row)
     if due:
         yield "scheduled"
         if due[:10] <= str(now.date()):
@@ -77,6 +77,8 @@ def match_rank(title, query):
         return (0, start)
     # For each prefix, remember its latest possible start. Updating in
     # reverse prevents a single letter from matching twice.
+    if len(query) > len(title):
+        return None
     starts = [-1] * len(query)
     best = None
     for pos, ch in enumerate(title):
@@ -107,7 +109,7 @@ def filter_rows(data, view, query, completed, now):
             if view == key:
                 ranks[row["id"]] = rank
                 rows.append(row)
-    rows.sort(key=lambda r: (ranks[r["id"]], r["done"], r["due"] or "z"))
+    rows.sort(key=lambda r: (ranks[r["id"]], r["done"], local_due(r) or "z"))
     return rows, counts
 
 

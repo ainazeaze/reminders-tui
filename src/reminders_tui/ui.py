@@ -22,6 +22,7 @@ class App:
         self.sidebar = False
         self.job = None
         self.saving = False
+        self.write_error = ""
         self.cache_key = None
         self.progress_key = None
         self.progress = (0, 0)
@@ -54,7 +55,7 @@ class App:
         self.index = min(max(self.index, 0), max(0, len(self.displayed)-1))
         if self.sidebar or not self.displayed:
             self.expanded = False
-        if self.expanded:
+        if self.expanded and self.w >= MIN_WIDTH and self.h >= MIN_HEIGHT:
             lines = layout.detail_lines(self.displayed[self.index], self.views(), {}, self.w-1)
             self.scroll = min(self.scroll, max(0, len(lines)-self.h+6))
         else:
@@ -121,11 +122,13 @@ class App:
     def tick(self):
         if self.job and self.job.done():
             job, self.job = self.job, None
-            self.saving = False
+            was_saving, self.saving = self.saving, False
             try:
                 snapshot = job.result()
             except (ValueError, RuntimeError, PermissionError) as exc:
                 self.error = str(exc)
+                if was_saving:
+                    self.write_error = self.error
                 return
             self.apply_snapshot(snapshot)
         if not self.job and self.backend.poll():
@@ -134,10 +137,14 @@ class App:
     def save(self, action, row, **fields):
         def write_and_read():
             self.service.save(action, row, **fields)
-            return self.backend.read()
+            try:
+                return self.backend.read()
+            except (RuntimeError, PermissionError) as exc:
+                raise RuntimeError(f"Saved, but refresh failed: {exc}") from exc
 
         if self.job:
             return
+        self.write_error = ""
         if self.pool:
             self.error = ""
             self.saving = True
@@ -163,7 +170,6 @@ class App:
         self.s.erase()
         self.h, self.w = self.s.getmaxyx()
         h, w = self.h, self.w
-        b, dim, rev = c.A_BOLD, c.A_DIM, c.A_REVERSE
         if w < MIN_WIDTH or h < MIN_HEIGHT:
             self.line(0,0,"Resize to 48 × 12 or larger · q quits",WARNING)
             return
@@ -246,7 +252,7 @@ class App:
         title = self.ask("Title  ·  "+self.views()[lid],old.get("title",""))
         if not title or not title.strip(): return
         due = old.get("due","today" if self.view in ("today", "scheduled") else "")
-        label = "Due · YYYY-MM-DD or today [HH:MM]"
+        label = "Due · " + (old.get("timezone") or "YYYY-MM-DD or today [HH:MM]")
         while True:
             due = self.ask(label,due)
             if due is None: return
@@ -313,7 +319,7 @@ class App:
         elif self.job:
             return
         elif action == "refresh":
-            self.error = ""
+            self.write_error = self.error = ""
             self.refresh()
         elif action == "add":
             self.edit(None)

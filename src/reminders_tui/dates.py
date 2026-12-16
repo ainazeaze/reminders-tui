@@ -1,6 +1,7 @@
 """Small, deterministic English date grammar for quick add."""
 import re
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 DAY = (r"today|tomorrow|\d{4}-\d{2}-\d{2}|in \d+ (?:day|week)s?|"
@@ -84,3 +85,17 @@ def postponed(due, days):
 
 def parse_due(value: str) -> str:
     return quick_add("Reminder", due=value)[1] if value.strip() else ""
+
+
+def local_due(row) -> str:
+    """Compare and sort zoned reminders in local time, but edit in the original zone."""
+    value = row["due"]
+    zone = row.get("timezone")
+    if not zone or " " not in value:
+        return value
+    try:
+        zoned = datetime.fromisoformat(value).replace(tzinfo=ZoneInfo(zone))
+        return zoned.astimezone().replace(tzinfo=None).isoformat(sep=" ", timespec="minutes")
+    except (ZoneInfoNotFoundError, ValueError, OverflowError):
+        # EventKit can supply a fixed offset or private zone name.
+        return value

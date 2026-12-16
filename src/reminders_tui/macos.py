@@ -23,9 +23,9 @@ def components(value, original=None):
     parts.setYear_(date.year)
     parts.setMonth_(date.month)
     parts.setDay_(date.day)
+    if original is not None and original.timeZone() is not None:
+        parts.setTimeZone_(original.timeZone())
     if " " in value:
-        if original is not None and original.timeZone() is not None:
-            parts.setTimeZone_(original.timeZone())
         parts.setHour_(date.hour)
         parts.setMinute_(date.minute)
         parts.setSecond_(0)
@@ -86,7 +86,9 @@ def update_schedule(item, fields):
         return
     original = item.dueDateComponents()
     old_due = format_due(original)
-    start = format_due(item.startDateComponents())
+    start_parts = item.startDateComponents()
+    start = format_due(start_parts)
+    linked = not start or (start == old_due and start_parts.timeZone() == original.timeZone())
     current = dict(due=old_due, alert=alert_name(item), repeat=repeat_name(item))
     for field in ("alert", "repeat"):
         if field in fields and current[field] == "custom":
@@ -94,12 +96,12 @@ def update_schedule(item, fields):
     error = schedule_error(current, fields)
     if error:
         raise ValueError(error)
-    if fields.get("alert", "none") != "none" and start and start != old_due:
+    if fields.get("alert", "none") != "none" and not linked:
         raise ValueError("This reminder has a separate start date. Edit alerts in Reminders.")
     if "due" in fields:
         due = components(fields["due"], original)
         # Relative alarms use the start, which doesn't follow edits to due.
-        if not start or start == old_due:
+        if linked:
             item.setStartDateComponents_(due)
         item.setDueDateComponents_(due)
     if "alert" in fields:

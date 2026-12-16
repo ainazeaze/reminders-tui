@@ -67,3 +67,23 @@ class WriteTests(unittest.TestCase):
         self.assertTrue(row["due"].endswith(" 17:00"))
         self.assertTrue(json.loads(demo("done", "2", "--json").stdout)[0]["done"])
         self.assertEqual(demo("done", "bad").returncode, 1)
+
+
+class BackendQueryTests(unittest.TestCase):
+    def test_write_uses_saved_values_without_scanning_database(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from unittest.mock import Mock
+        from reminders_tui import cli
+        from reminders_tui.service import ReminderService
+        backend = Mock()
+        backend.catalog.return_value = {"defaultList": "inbox", "lists": []}
+        backend.save.return_value = "new-id"
+        backend.get.return_value = {"id":"new-id","list":"inbox","title":"Normalized","done":False,"due":"","revision":"private"}
+        stdout = StringIO()
+        with redirect_stdout(stdout):
+            cli.run(cli.parser().parse_args(["add","Original","--json"]), ReminderService(backend))
+        row, = json.loads(stdout.getvalue())
+        self.assertEqual(row["title"], "Normalized")
+        self.assertNotIn("revision", row)
+        backend.read.assert_not_called()

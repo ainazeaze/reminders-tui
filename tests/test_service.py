@@ -66,3 +66,12 @@ class NativeTests(unittest.TestCase):
         new = macos.components("2030-07-01 09:00", original)
         self.assertEqual(new.timeZone().name(), "America/New_York")
         self.assertEqual(new.hour(), 9)
+
+    def test_calendar_day_and_timezone(self):
+        from datetime import datetime, timezone
+        from reminders_tui.dates import local_due
+        row = {"due": "2030-07-01 09:00", "timezone": "America/New_York"}
+        expected = datetime(2030,7,1,13,tzinfo=timezone.utc).astimezone()
+        self.assertEqual(local_due(row), expected.strftime("%Y-%m-%d %H:%M"))
+        row["due"] = "2030-07-01"
+        self.assertEqual(local_due(row), row["due"])

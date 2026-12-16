@@ -180,3 +180,18 @@ class SyncTests(unittest.TestCase):
             self.app.navigate(curses.KEY_DOWN, len(self.app.displayed))
             self.app.prepare_view()
             filtering.assert_not_called()
+
+    def test_render_does_not_change_focus_or_selection(self):
+        from reminders_tui import layout
+        self.app.draw()
+        before = vars(self.app).copy()
+        layout.draw(self.app)
+        self.assertEqual(before, vars(self.app))
+
+    def test_write_conflict_survives_automatic_refresh(self):
+        from reminders_tui.service import ConflictError
+        self.app.save("edit", self.app.displayed[0], done=True)
+        self.future.set_exception(ConflictError("Changed elsewhere"))
+        self.app.tick()
+        self.app.apply_snapshot(self.app.backend.read())
+        self.assertEqual(self.app.write_error, "Changed elsewhere")

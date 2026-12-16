@@ -8,7 +8,7 @@ from datetime import datetime
 from functools import lru_cache
 
 from .model import ALERTS, REPEATS, VIEWS, daily_progress, filter_rows
-from .dates import overdue, relative_date
+from .dates import local_due, overdue, relative_date
 
 
 def cells(ch):
@@ -113,10 +113,11 @@ def tasks(app, rows, views, now, x, w, h, active):
     start = offset(app.index, len(rows), h-2)
     for i, row in enumerate(rows[start:start+h-2]):
         attr = c.A_REVERSE if active and i+start == app.index else c.A_DIM if row["done"] else 0
-        label = relative_date(row["due"], now, row["done"])
-        late = not row["done"] and overdue(row["due"], now)
+        due = local_due(row)
+        label = relative_date(due, now, row["done"])
+        late = not row["done"] and overdue(due, now)
         if w < 56 and len(label) > 16:
-            label = row["due"]
+            label = due
         size = w-8-len(label)
         app.line(3+i, x+2, "✓ " if row["done"] else "○ ", SUCCESS if row["done"] else ACCENT, attr)
         mark = {"high": "!!! ", "medium": "!! ", "low": "! "}.get(row.get("priority"), "")
@@ -154,11 +155,12 @@ def draw(app):
             if info:
                 details(app, row, views, inks, x, 2+h-info, w-x, info, False)
     hints = keys.footer(lists, app.expanded, row and row["done"], app.completed, app.view)
-    status = app.error or ("Saving…" if app.saving else "Syncing…" if app.job else app.status)
-    app.line(app.h-2, 1, status, ERROR if app.error else ACCENT, width=w-2 if app.error else w-17)
+    error = app.write_error or app.error
+    status = error or ("Saving…" if app.saving else "Syncing…" if app.job else app.status)
+    app.line(app.h-2, 1, status, ERROR if error else ACCENT, width=w-2 if error else w-17)
     mode = {"completed": "Completed", "overdue": "Overdue"}.get(
         app.view, "Including done" if app.completed else "Open only")
-    if not app.error:
+    if not error:
         app.line(app.h-2, w-1-len(mode), mode, 0, c.A_DIM)
     fixed = keys.hint("help") + "  " + keys.hint("quit")
     pos = 1
