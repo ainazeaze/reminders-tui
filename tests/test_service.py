@@ -48,8 +48,9 @@ class NativeTests(unittest.TestCase):
         assert macos is not None
         with patch.object(macos.EK, "EKEventStore") as store:
             store.authorizationStatusForEntityType_.return_value = 2
-            with self.assertRaises(PermissionError):
+            with self.assertRaises(PermissionError) as error:
                 self.backend.authorize()
+            self.assertNotIn("press", str(error.exception).lower())
 
     def test_timeout_cancels_fetch(self):
         with (
@@ -57,8 +58,9 @@ class NativeTests(unittest.TestCase):
             patch.object(macos, "Future") as future,
         ):
             future.return_value.result.side_effect = TimeoutError()
-            with self.assertRaisesRegex(RuntimeError, "timed out"):
+            with self.assertRaisesRegex(RuntimeError, "timed out") as error:
                 self.backend.read()
+            self.assertNotIn("press", str(error.exception).lower())
             self.backend.store.cancelFetchRequest_.assert_called_once()
 
     def test_preserve_timezone(self):

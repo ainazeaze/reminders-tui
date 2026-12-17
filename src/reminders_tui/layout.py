@@ -180,8 +180,10 @@ def draw(app):
             tasks(app, rows, views, now, x, w - x, h - info, not lists)
             if info:
                 details(app, row, views, inks, x, 2 + h - info, w - x, info, False)
-    hints = app.keys.footer(lists, app.expanded, row and row["done"], app.completed, app.view)
     error = app.write_error or app.error
+    hints = app.keys.footer(
+        lists, app.expanded, row and row["done"], app.completed, app.view, error=bool(error)
+    )
     status = error or ("Saving…" if app.saving else "Syncing…" if app.job else app.status)
     app.line(app.h - 2, 1, status, ERROR if error else ACCENT, width=w - 2 if error else w - 17)
     mode = {"completed": "Completed", "overdue": "Overdue"}.get(

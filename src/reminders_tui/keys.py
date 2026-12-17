@@ -138,10 +138,10 @@ class KeyMap:
             line = (line + "   " + entry).strip()
         return [*lines, line, "Notes · Enter newline   Ctrl-G save"]
 
-    def footer(self, lists, expanded, done, completed, view):
+    def footer(self, lists, expanded, done, completed, view, error=False):
         if expanded:
-            return [self.movement("scroll"), self.hint("clear", "close")]
-        if lists:
+            hints = [self.movement("scroll"), self.hint("clear", "close")]
+        elif lists:
             hints = [self.movement("lists"), *map(self.hint, ("tasks", "add", "search", "next"))]
         else:
             hints = [self.hint("lists"), self.hint("toggle", "reopen" if done else "")]
@@ -162,6 +162,8 @@ class KeyMap:
                     ),
                 )
             )
-        if view not in ("completed", "overdue"):
+        if not expanded and view not in ("completed", "overdue"):
             hints.append(self.hint("completed", "hide done" if completed else ""))
-        return [*hints, self.hint("refresh")]
+        if error:
+            return [self.hint("refresh"), *hints]
+        return hints if expanded else [*hints, self.hint("refresh")]

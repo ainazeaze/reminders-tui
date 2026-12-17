@@ -197,8 +197,8 @@ class Reminders:
                 if access.result(timeout=60):
                     return
             except TimeoutError:
-                raise RuntimeError("Access request timed out. Press r to retry.") from None
-        raise PermissionError("Allow access in Privacy & Security → Reminders, then press r")
+                raise RuntimeError("Access request timed out.") from None
+        raise PermissionError("Allow access in Privacy & Security → Reminders")
 
     def catalog(self) -> Snapshot:
         with objc.autorelease_pool():
@@ -249,9 +249,9 @@ class Reminders:
                 items = result.result(timeout=30)
             except TimeoutError:
                 self.store.cancelFetchRequest_(token)
-                raise RuntimeError("Reminders timed out. Press r to retry.") from None
+                raise RuntimeError("Reminders timed out.") from None
             if items is None:
-                raise RuntimeError("Could not load reminders. Press r to retry.")
+                raise RuntimeError("Could not load reminders.")
             data["items"] = [as_row(item) for item in items]
             return data
 

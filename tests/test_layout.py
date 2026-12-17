@@ -180,6 +180,23 @@ class SyncTests(unittest.TestCase):
         self.assertIs(previous, self.app.data)
         self.assertEqual(self.app.error, "Denied")
 
+    def test_failed_sync_prioritizes_configured_refresh_even_in_compact_view(self):
+        from reminders_tui.keys import KeyMap
+
+        app = self.app
+        app.keys = KeyMap.from_config({"refresh": "R", "toggle": "r"})
+        app.s.size = (12, 48)
+        app.refresh()
+        self.future.set_exception(RuntimeError("Reminders timed out."))
+        app.tick()
+        for app.expanded in (False, True):
+            app.draw()
+            self.assertTrue(app.s.text().splitlines()[-1].strip().startswith("R refresh"))
+        self.pool.reset_mock()
+        app.dispatch(app.keys.action("R"))
+        self.pool.submit.assert_called_once_with(app.backend.read)
+        self.assertFalse(app.displayed[0]["done"])
+
     def test_programming_errors_are_not_hidden(self):
         self.app.refresh()
         self.future.set_exception(TypeError("Bug"))

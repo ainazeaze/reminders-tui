@@ -375,6 +375,9 @@ class App:
     def dispatch(self, action):
         if action == "help":
             self.help = True
+        elif action == "refresh" and not self.job:
+            self.write_error = self.error = ""
+            self.refresh()
         elif self.expanded:
             if action == "down":
                 self.scroll += 1
@@ -396,9 +399,6 @@ class App:
             self.completed = not self.completed
         elif self.job:
             return
-        elif action == "refresh":
-            self.write_error = self.error = ""
-            self.refresh()
         elif action == "add":
             self.edit(None)
         elif self.displayed and not self.sidebar:

@@ -200,11 +200,12 @@ generate new occurrences.
 
 Python uses EventKit through PyObjC. The app reloads after writes and
 receives native notifications when the store changes. Apple manages account
-and iCloud sync. There is no separate database. Press `r` to refresh manually.
+and iCloud sync. There is no separate database. Press `r` by default to
+refresh manually. After an error, the footer shows your refresh shortcut first.
 
 Before editing or deleting, the app re-reads the reminder and compares
-it with the version you opened. If another device changed it, press
-`r`, review the updated task, then reapply your edit. This check cannot
+it with the version you opened. If another device changed it, refresh,
+review the updated task, then reapply your edit. This check cannot
 detect an update that arrives between the final read and write.
 
 Saves run in the background. Navigation remains available while a save is
