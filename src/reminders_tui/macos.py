@@ -62,12 +62,27 @@ FREQUENCIES = {
 }
 
 
+def start_follows_due(item):
+    start = item.startDateComponents()
+    if start is None:
+        return True
+    due = item.dueDateComponents()
+    return (
+        due is not None
+        and format_due(start) == format_due(due)
+        and start.timeZone() == due.timeZone()
+    )
+
+
 def alert_name(item):
     alarms = item.alarms() or []
     if not alarms:
         return "none"
     alarm = alarms[0]
     if len(alarms) > 1 or alarm.absoluteDate() or alarm.proximity() or alarm.structuredLocation():
+        return "custom"
+    # Relative alarms use the start, which may be independent of the due date.
+    if not start_follows_due(item):
         return "custom"
     return next((k for k, v in OFFSETS.items() if v == alarm.relativeOffset()), "custom")
 
@@ -97,9 +112,7 @@ def update_schedule(item, fields):
         return
     original = item.dueDateComponents()
     old_due = format_due(original)
-    start_parts = item.startDateComponents()
-    start = format_due(start_parts)
-    linked = not start or (start == old_due and start_parts.timeZone() == original.timeZone())
+    linked = start_follows_due(item)
     current = dict(due=old_due, alert=alert_name(item), repeat=repeat_name(item))
     for field in ("alert", "repeat"):
         if field in fields and current[field] == "custom":
@@ -111,7 +124,6 @@ def update_schedule(item, fields):
         raise ValueError("This reminder has a separate start date. Edit alerts in Reminders.")
     if "due" in fields:
         due = components(fields["due"], original)
-        # Relative alarms use the start, which doesn't follow edits to due.
         if linked:
             item.setStartDateComponents_(due)
         item.setDueDateComponents_(due)

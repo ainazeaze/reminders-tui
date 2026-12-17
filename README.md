@@ -192,7 +192,9 @@ to apply it or Esc to cancel. Press `i` to review the saved settings.
   Apple Reminders manages future occurrences.
 - Turn off alerts before removing the time and turn off repeat before
   clearing a recurring task's date. Edit custom alert or repeat rules in
-  Apple Reminders. The TUI leaves those rules intact.
+  Apple Reminders. Relative alerts tied to a separate start date count
+  as custom. Change those dates in Apple Reminders so you can review
+  the alert time too.
 
 Demo mode previews the settings in memory. It doesn't send alerts or
 generate new occurrences.

@@ -73,6 +73,34 @@ class NativeTests(unittest.TestCase):
         self.assertEqual(new.timeZone().name(), "America/New_York")
         self.assertEqual(new.hour(), 9)
 
+    def test_separate_start_protects_relative_alert_on_postpone(self):
+        assert macos is not None
+        item = Mock()
+        item.startDateComponents.return_value = macos.components("2030-01-01 09:00")
+        item.dueDateComponents.return_value = macos.components("2030-01-01 10:00")
+        item.alarms.return_value = [macos.EK.EKAlarm.alarmWithRelativeOffset_(0)]
+        item.recurrenceRules.return_value = []
+        self.assertEqual(macos.alert_name(item), "custom")
+        with self.assertRaisesRegex(ValueError, "custom schedules"):
+            macos.update_schedule(item, {"due": "2030-01-02 10:00"})
+        item.setStartDateComponents_.assert_not_called()
+        item.setDueDateComponents_.assert_not_called()
+        item.setAlarms_.assert_not_called()
+
+    def test_linked_start_moves_with_due_and_keeps_relative_alert(self):
+        assert macos is not None
+        item = Mock()
+        item.startDateComponents.return_value = macos.components("2030-01-01 10:00")
+        item.dueDateComponents.return_value = macos.components("2030-01-01 10:00")
+        item.alarms.return_value = [macos.EK.EKAlarm.alarmWithRelativeOffset_(-900)]
+        item.recurrenceRules.return_value = []
+        self.assertEqual(macos.alert_name(item), "15m")
+        macos.update_schedule(item, {"due": "2030-01-02 10:00"})
+        new_due = item.setDueDateComponents_.call_args.args[0]
+        self.assertEqual(macos.format_due(new_due), "2030-01-02 10:00")
+        item.setStartDateComponents_.assert_called_once_with(new_due)
+        item.setAlarms_.assert_not_called()
+
     def test_calendar_day_and_timezone(self):
         from datetime import datetime, timezone
 
