@@ -1,12 +1,19 @@
-# Reminders TUI
+<h1 align="center">
+  <img src="docs/assets/title.svg" alt="Reminders TUI" width="680">
+</h1>
 
-A color terminal interface for Apple Reminders on macOS. Requires Python 3.9+
-with curses and a UTF-8 terminal. Live sync uses PyObjC and EventKit.
+<p align="center">Manage Apple Reminders from your Mac’s terminal with keyboard shortcuts, color themes, and live sync.</p>
+
+![Catppuccin demo showing seven sample reminders, colored lists, due dates, and notes for the selected reminder](docs/assets/demo.png)
+
+Try the demo without accessing your reminders.
 
 ```sh
-reminders --demo   # sample data, no access to Reminders
-reminders            # live Apple Reminders
+reminders --demo --theme catppuccin
 ```
+
+Press `c` to include completed reminders as shown above. Run `reminders`
+to open your own lists.
 
 ## Command line
 
@@ -45,6 +52,9 @@ alert and repeat settings. Errors go to stderr with a nonzero exit code.
 Use the full reminder ID for `done`. It never uses the row position.
 
 ## Installation
+
+Requires macOS, Python 3.9+ with curses, and a UTF-8 terminal. Live sync
+uses PyObjC and EventKit.
 
 The install commands below create a symlink from `~/.local/bin/reminders` to the
 checkout's launcher. Edits take effect at the next launch. Keep the checkout

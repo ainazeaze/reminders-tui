@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="960" height="144" viewBox="0 0 108 16.2" role="img" aria-labelledby="title">
+  <title id="title">Reminders TUI</title>
+  <defs>
+    <linearGradient id="lilac" x2="0" y2="1">
+      <stop stop-color="#f2e7ff"/>
+      <stop offset=".55" stop-color="#d5b6ff"/>
+      <stop offset="1" stop-color="#b497f4"/>
+    </linearGradient>
+    <linearGradient id="mint" x2="0" y2="1">
+      <stop stop-color="#ccffdf"/>
+      <stop offset="1" stop-color="#70dfbd"/>
+    </linearGradient>
+    <path id="e" fill-rule="evenodd" d="M1 3h4v1h1v3H2v1h4v1H5v1H1V9H0V4h1zM2 5v1h2V5z"/>
+    <g id="name" fill-rule="evenodd">
+      <!-- R e m i n d e r s -->
+      <path d="M0 0h6v1h1v4H6v1H5v1h1v1h1v2H5V9H4V7H3V6H2v4H0zM2 2v2h3V2z"/>
+      <use xlink:href="#e" x="8.5"/>
+      <path transform="translate(16)" d="M0 3h4v1h1V3h3v1h1v6H7V5H5.5v5h-2V5H2v5H0z"/>
+      <path transform="translate(26.5)" d="M0 0h2v2H0zM0 3h2v7H0z"/>
+      <path transform="translate(30)" d="M0 3h5v1h1v6H4V5H2v5H0z"/>
+      <path transform="translate(37.5)" d="M4 0h2v10H1V9H0V4h1V3h3zM2 5v3h2V5z"/>
+      <use xlink:href="#e" x="45"/>
+      <path transform="translate(52.5)" d="M0 3h2v1h1V3h2v2H3v1H2v4H0z"/>
+      <path transform="translate(59)" d="M1 3h5v2H2v.75h3v1h1V9H5v1H0V8h4v-.75H1v-1H0V4h1z"/>
+    </g>
+    <g id="suffix" transform="translate(69)">
+      <path d="M0 0h7v2H4.5v8h-2V2H0zM8.5 0h2v8h3V0h2v9h-1v1h-5V9h-1zM17 0h6v2h-2v6h2v2h-6V8h2V2h-2z"/>
+    </g>
+    <path id="box" d="M-12 0h8v1h1v8h-1v1h-8V9h-1V1h1z"/>
+    <g id="wordmark">
+      <use xlink:href="#box"/>
+      <use xlink:href="#name"/>
+      <use xlink:href="#suffix"/>
+    </g>
+  </defs>
+  <g transform="translate(14.25 2.4)" stroke="#26233e" stroke-width=".8" stroke-linejoin="round">
+    <use xlink:href="#wordmark" transform="translate(.45 1.2)" fill="#26233e"/>
+    <use xlink:href="#wordmark" transform="translate(0 .8)" fill="#7562a4"/>
+    <use xlink:href="#wordmark" fill="#26233e"/>
+    <g stroke="none">
+      <path fill="#26233e" d="M1 1h5v4H1zM10 4h3v3h-3zM39 4h3v5h-3zM46 4h4v3h-4z"/>
+      <use xlink:href="#box" fill="url(#mint)"/>
+      <path fill="#26233e" d="M-12 4h1v1h1v1h1V5h1V4h1V3h1V2h2v2h-1v1h-1v1h-1v1h-1v1h-2V7h-1V6h-1z"/>
+      <use xlink:href="#name" fill="url(#lilac)"/>
+      <use xlink:href="#suffix" fill="url(#mint)"/>
+    </g>
+  </g>
+</svg>
