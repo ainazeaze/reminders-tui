@@ -22,6 +22,10 @@ def cells(ch):
     return 0 if unicodedata.combining(ch) else 2 if unicodedata.east_asian_width(ch) in "WF" else 1
 
 
+def cell_width(text):
+    return sum(map(cells, text))
+
+
 def clip(value, width):
     out = []
     for ch in value:
@@ -43,9 +47,10 @@ def frame(app, x, y, w, h, title, active=False, badge=""):
         app.line(row, x, "│", color)
         app.line(row, x + w - 1, "│", color)
     prefix = " ▸ " if active else " "
-    app.line(y, x + 2, prefix + title + " ", ACCENT if active else 0, c.A_BOLD, w - 7 - len(badge))
+    badge_width = cell_width(badge)
+    app.line(y, x + 2, prefix + title + " ", ACCENT if active else 0, c.A_BOLD, w - 7 - badge_width)
     if badge:
-        app.line(y, x + w - len(badge) - 4, " " + badge + " ", ACCENT if active else 0)
+        app.line(y, x + w - badge_width - 4, " " + badge + " ", ACCENT if active else 0)
 
 
 def offset(index, count, size):
@@ -194,9 +199,11 @@ def draw(app):
     elif not error:
         app.line(app.h - 2, w - 1 - len(mode), mode, 0, c.A_DIM)
     fixed = app.keys.hint("help") + "  " + app.keys.hint("quit")
+    fixed_pos = w - cell_width(fixed) - 1
     pos = 1
     for hint in hints:
-        if pos + len(hint) <= w - len(fixed) - 2:
+        width = cell_width(hint)
+        if pos + width < fixed_pos:
             app.line(app.h - 1, pos, hint, 0, c.A_BOLD)
-            pos += len(hint) + 2
-    app.line(app.h - 1, w - len(fixed) - 1, fixed, ACCENT, c.A_BOLD)
+            pos += width + 2
+    app.line(app.h - 1, fixed_pos, fixed, ACCENT, c.A_BOLD)

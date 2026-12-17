@@ -4,6 +4,8 @@ import curses as c
 from dataclasses import dataclass, field
 from typing import Union
 
+from .layout import cell_width
+
 Key = Union[str, int]
 
 
@@ -12,6 +14,20 @@ class Binding:
     key: Key
     label: str
     aliases: tuple[Key, ...] = ()
+
+    def help_entries(self, width):
+        """Repeat the action label when its aliases need more than one line."""
+        limit = width - cell_width(self.label) - 1
+        names = NAMES.get(self.key, str(self.key))
+        for key in self.aliases:
+            name = NAMES.get(key, str(key))
+            candidate = f"{names}, {name}"
+            if cell_width(candidate) > limit:
+                yield f"{names} {self.label}"
+                names = name
+            else:
+                names = candidate
+        yield f"{names} {self.label}"
 
 
 BINDINGS = {
@@ -130,12 +146,13 @@ class KeyMap:
         lines = []
         line = ""
         for binding in self.bindings.values():
-            names = ", ".join(NAMES.get(k, str(k)) for k in (binding.key, *binding.aliases))
-            entry = f"{names} {binding.label}"
-            if line and len(line) + len(entry) + 3 > width:
-                lines.append(line)
-                line = ""
-            line = (line + "   " + entry).strip()
+            for entry in binding.help_entries(width):
+                candidate = f"{line}   {entry}" if line else entry
+                if line and cell_width(candidate) > width:
+                    lines.append(line)
+                    line = entry
+                else:
+                    line = candidate
         return [*lines, line, "Notes · Enter newline   Ctrl-G save"]
 
     def footer(self, lists, expanded, done, completed, view, error=False):

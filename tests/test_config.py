@@ -109,6 +109,30 @@ class BindingTests(unittest.TestCase):
         self.assertIsNone(prefs.keys.action("j"))
         self.assertEqual(Preferences().keys.action("a"), "add")
 
+    def test_long_alias_lists_keep_labels_and_shortcuts_across_help_pages(self):
+        from reminders_tui.layout import cell_width
+
+        aliases = ["東" + ch for ch in "abcdefghijklmnop"]
+        keys = parse({"keys": {"details": aliases}}).keys
+        lines = keys.help_lines(43)
+        self.assertTrue(all(cell_width(line) <= 43 for line in lines))
+        groups = [line for line in lines if "東" in line]
+        self.assertGreater(len(groups), 1)
+        for line in groups:
+            self.assertIn("details", line)
+        for key in aliases:
+            self.assertEqual("".join(groups).count(key), 1)
+
+    def test_compact_footer_fits_wide_shortcuts(self):
+        prefs = parse({"keys": {"help": "帮助", "quit": "退出", "lists": "列表"}})
+        screen = Screen(48, 12)
+        with patch("curses.has_colors", return_value=False), patch("curses.curs_set"):
+            app = App(screen, None, None, prefs)
+            app.draw()
+        footer = screen.text().splitlines()[-1]
+        self.assertIn("列表 lists", footer)
+        self.assertIn("帮助 help  退出 quit", footer)
+
     def test_custom_keys_and_hints(self):
         prefs = parse({"keys": {"details": "v", "quit": "Q", "help": "H"}})
         screen = Screen(100, 24)

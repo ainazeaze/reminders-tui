@@ -214,7 +214,7 @@ class App:
                 self.line(i + 2, 2, t)
             footer = "Any key returns"
             if self.help_pages > 1:
-                footer = f"{self.help_page + 1}/{self.help_pages}   {self.keys.hint('help', 'next page')}   Other keys return"
+                footer = f"{self.help_page + 1}/{self.help_pages}   {self.keys.hint('help', 'next')}   Other keys return"
             self.line(h - 1, 2, footer, ACCENT)
 
     def search(self):
