@@ -166,6 +166,28 @@ class VimTests(unittest.TestCase):
             self.assertIsNone(self.app.command_key("g"))
             self.assertEqual(self.app.command_key("g"), "gg")
 
+    def test_sync_replacing_selection_cancels_both_keys(self):
+        app = self.app
+        app.keys = parse({"keys": {"toggle": ["xx", "xy"], "delete": "y"}}).keys
+        app.draw()
+        for suffix in ("x", "y"):
+            self.assertIsNone(app.command_key("x"))
+            app.service.save("delete", app.displayed[0])
+            app.apply_snapshot(app.backend.read())
+            self.assertIsNone(app.command_key(suffix))
+            self.assertEqual(app.pending_key, "")
+
+    def test_sync_reordering_same_selection_keeps_sequence(self):
+        app = self.app
+        app.draw()
+        selected = app.displayed[0]
+        self.assertIsNone(app.command_key("d"))
+        app.service.save("edit", selected, due="")
+        app.apply_snapshot(app.backend.read())
+        self.assertGreater(app.index, 0)
+        self.assertEqual(app.displayed[app.index]["id"], selected["id"])
+        self.assertEqual(app.command_key("d"), "dd")
+
     def test_rebinding_sequences(self):
         for key in ("g", "dd", "qa"):
             with self.assertRaises(ValueError):

@@ -121,7 +121,8 @@ delete = "d"
   retain their own controls.
 - Duplicate bindings and ambiguous prefixes (such as `g` and `gg`) produce
   a startup error with the file path. Press Esc to cancel a pending
-  sequence, or wait one second for it to expire.
+  sequence, or wait one second for it to expire. If sync changes which
+  reminder is selected between keystrokes, the sequence is canceled.
 
 ## Default shortcuts
 

@@ -17,6 +17,7 @@ class App:
         preferences = preferences or Preferences()
         self.keys = preferences.keys
         self.pending_key = ""
+        self.pending_target = None
         self.pending_until = 0.0
         self.help_page = 0
         self.help_pages = 1
@@ -315,6 +316,14 @@ class App:
         else:
             self.save("add", None, title=title, due=due, list=lid)
 
+    def command_target(self):
+        if self.help:
+            return ("help",)
+        if self.sidebar:
+            return ("lists", self.view)
+        row_id = self.displayed[self.index]["id"] if self.displayed else None
+        return ("details" if self.expanded else "tasks", self.view, row_id)
+
     def command_key(self, key):
         """Resolve a prefix without blocking the main loop or swallowing a new command."""
         now = time.monotonic()
@@ -323,9 +332,14 @@ class App:
             if key == "\x1b":
                 return None
             if isinstance(key, str) and prefix + key in self.keys.actions:
+                # Consume both keys if sync changed the target. The second key
+                # might also be a standalone command for the replacement row.
+                if self.pending_target != self.command_target():
+                    return None
                 return prefix + key
         if key in self.keys.prefixes:
             self.pending_key = key
+            self.pending_target = self.command_target()
             self.pending_until = now + SEQUENCE_SECONDS
             return None
         return key
